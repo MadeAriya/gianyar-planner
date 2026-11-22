@@ -14,119 +14,66 @@ use App\Models\PesananGuide;
 use App\Models\PesananItem;
 use App\Models\TourGuide;
 use App\Models\TravelGear;
+use App\Services\Payment\MidtransService;
+use App\Services\Payment\PesananPricingService;
 use App\Support\JsonStore;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PesananController extends Controller
 {
+    public function __construct(
+        private readonly PesananPricingService $pricing,
+        private readonly MidtransService $midtrans,
+    ) {}
+
     public function ringkasan(): View|RedirectResponse
     {
         $itinerary = session('itinerary');
         $preferensi = session('preferensi');
+
         if (! $itinerary || ! $preferensi) {
             return redirect()->route('preferensi.create');
         }
 
-        // Pastikan user login untuk melanjutkan ke pesanan
         if (! Auth::check()) {
             return redirect()->route('login')->with('info', 'Silakan masuk atau buat akun terlebih dahulu untuk melanjutkan pemesanan.');
         }
 
         $selectedGuideId = session('selected_guide');
         $selectedGears = session('selected_gears', []);
-        $isBundle = session('is_bundle', false);
-        $bundleDiscount = (float) config('gianyar.bundle_discount', 0.10);
+        $isBundle = (bool) session('is_bundle', false);
 
-        // Ambil data Guide terpilih dari database
-        $guide = null;
-        $guideCost = 0;
-        if ($selectedGuideId) {
-            $guideModel = TourGuide::with('user')->find($selectedGuideId);
-            if ($guideModel) {
-                $durasi = (int) ($itinerary['durasi'] ?? 1);
-                $guideCost = $guideModel->tarif_per_hari * $durasi;
+        $pricing = $this->pricing->calculate(
+            $itinerary,
+            $selectedGuideId ? (int) $selectedGuideId : null,
+            $selectedGears,
+            $isBundle,
+        );
 
-                // Format kompatibel array untuk blade view
-                $guide = [
-                    'id' => $guideModel->id,
-                    'nama' => $guideModel->user->nama ?? $guideModel->user->name,
-                    'foto' => $guideModel->foto,
-                    'rating' => $guideModel->rating_avg,
-                    'bahasa' => implode(', ', (array) $guideModel->bahasa),
-                    'tarif' => $guideModel->tarif_per_hari,
-                    'area_layanan' => $guideModel->area_layanan,
-                ];
-            }
-        }
-
-        // Ambil data Gears terpilih dari database
-        $gearCost = 0;
-        $depositCost = 0;
-        $gearDetails = [];
-        if (! empty($selectedGears)) {
-            $durasi = (int) ($itinerary['durasi'] ?? 1);
-            $gearsList = TravelGear::with(['category', 'mitra'])->whereIn('id', array_keys($selectedGears))->get();
-
-            foreach ($gearsList as $gearModel) {
-                $qty = (int) ($selectedGears[$gearModel->id] ?? 0);
-                if ($qty > 0) {
-                    $unitPrice = ($gearModel->tipe === 'sewa') ? ($gearModel->harga * $durasi) : $gearModel->harga;
-                    $subtotal = $unitPrice * $qty;
-                    $itemDeposit = ($gearModel->tipe === 'sewa') ? ($gearModel->deposit * $qty) : 0;
-
-                    $gearCost += $subtotal;
-                    $depositCost += $itemDeposit;
-
-                    $gearDetails[] = [
-                        'id' => $gearModel->id,
-                        'nama_barang' => $gearModel->nama_barang,
-                        'tipe' => $gearModel->tipe,
-                        'harga' => $gearModel->harga,
-                        'deposit' => $gearModel->deposit,
-                        'jumlah' => $qty,
-                        'subtotal' => $subtotal,
-                        'deposit_total' => $itemDeposit,
-                        'mitra_nama' => $gearModel->mitra->nama_usaha ?? 'Mitra Gianyar',
-                    ];
-                }
-            }
-        }
-
-        $totalBayar = $guideCost + $gearCost + $depositCost;
-        if ($isBundle && ($guideCost + $gearCost) > 0) {
-            $diskon = (int) round(($guideCost + $gearCost) * $bundleDiscount);
-            $totalBayar = max(0, $totalBayar - $diskon);
-        }
-
-        return view('pesanan.ringkasan', compact(
-            'itinerary',
-            'preferensi',
-            'guide',
-            'guideCost',
-            'gearDetails',
-            'gearCost',
-            'depositCost',
-            'totalBayar',
-            'isBundle',
-            'bundleDiscount',
-        ));
+        return view('pesanan.ringkasan', [
+            'itinerary' => $itinerary,
+            'preferensi' => $preferensi,
+            'guide' => $pricing['guide'],
+            'guideCost' => $pricing['guide_cost'],
+            'gearDetails' => $pricing['gear_details'],
+            'gearCost' => $pricing['gear_cost'],
+            'depositCost' => $pricing['deposit_cost'],
+            'totalBayar' => $pricing['total'],
+            'discount' => $pricing['discount'],
+            'isBundle' => $isBundle,
+            'bundleDiscount' => (float) config('gianyar.bundle_discount', 0.10),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
-            'bukti_upload' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
-        ], [
-            'bukti_upload.required' => 'Bukti pembayaran wajib diunggah.',
-            'bukti_upload.mimes' => 'File bukti pembayaran harus berupa format JPG, PNG, atau PDF.',
-            'bukti_upload.max' => 'Ukuran file bukti pembayaran maksimal 2MB.',
-        ]);
-
         if (! Auth::check()) {
             return redirect()->route('login')->with('error', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
         }
@@ -140,23 +87,24 @@ class PesananController extends Controller
         }
 
         $selectedGuideId = session('selected_guide');
+        $selectedGuideId = $selectedGuideId ? (int) $selectedGuideId : null;
         $selectedGears = session('selected_gears', []);
-        $isBundle = session('is_bundle', false);
-        $totalBayarInput = (int) $request->input('total_bayar', 0);
+        $isBundle = (bool) session('is_bundle', false);
 
-        // Upload bukti pembayaran
-        $buktiPath = $request->file('bukti_upload')->store('bukti', 'public');
+        // Harga selalu dihitung ulang dari database, bukan dari input client.
+        $pricing = $this->pricing->calculate($itinerary, $selectedGuideId, $selectedGears, $isBundle);
+        $totalBayar = $pricing['total'];
 
-        // Tanggal-tanggal perjalanan
         $dates = $this->extractDatesFromItinerary($itinerary);
         $startDate = $dates[0] ?? Carbon::today()->toDateString();
         $endDate = end($dates) ?: $startDate;
         $durasi = max(1, count($dates));
+        $expiryHours = (int) config('midtrans.expiry_hours', 24);
 
         try {
             $pesanan = DB::transaction(function () use (
                 $user, $itinerary, $selectedGuideId, $selectedGears,
-                $dates, $startDate, $endDate, $durasi, $buktiPath, $totalBayarInput
+                $dates, $startDate, $endDate, $durasi, $totalBayar, $expiryHours
             ) {
                 // 1. Simpan Header Itinerary ke Database
                 $itineraryModel = Itinerary::create([
@@ -179,30 +127,31 @@ class PesananController extends Controller
                 if (! empty($itinerary['jadwal']) && is_array($itinerary['jadwal'])) {
                     foreach ($itinerary['jadwal'] as $day) {
                         $hariKe = (int) ($day['hari_ke'] ?? 1);
-                        if (! empty($day['items']) && is_array($day['items'])) {
-                            foreach ($day['items'] as $idx => $item) {
-                                // Cari id destinasi riil di DB
-                                $destinasiId = $item['id'] ?? null;
-                                if (! Destinasi::where('id', $destinasiId)->exists()) {
-                                    $destinasi = Destinasi::where('slug', $item['slug'] ?? '')->first();
-                                    $destinasiId = $destinasi ? $destinasi->id : Destinasi::value('id');
-                                }
+                        if (empty($day['items']) || ! is_array($day['items'])) {
+                            continue;
+                        }
 
-                                ItineraryItem::create([
-                                    'itinerary_id' => $itineraryModel->id,
-                                    'destinasi_id' => $destinasiId,
-                                    'hari_ke' => $hariKe,
-                                    'urutan' => $idx + 1,
-                                    'slot' => $item['slot'] ?? 'pagi',
-                                    'slot_label' => $item['slot_label'] ?? ucfirst($item['slot'] ?? 'Pagi'),
-                                    'jam_mulai' => $item['jam_mulai'] ?? '08:30',
-                                    'jam_selesai' => $item['jam_selesai'] ?? '10:00',
-                                    'durasi_menit' => (int) ($item['durasi_menit'] ?? 90),
-                                    'alasan' => $item['alasan'] ?? null,
-                                    'is_locked' => false,
-                                    'sumber' => 'generator',
-                                ]);
+                        foreach ($day['items'] as $idx => $item) {
+                            $destinasiId = $item['id'] ?? null;
+                            if (! Destinasi::where('id', $destinasiId)->exists()) {
+                                $destinasi = Destinasi::where('slug', $item['slug'] ?? '')->first();
+                                $destinasiId = $destinasi ? $destinasi->id : Destinasi::value('id');
                             }
+
+                            ItineraryItem::create([
+                                'itinerary_id' => $itineraryModel->id,
+                                'destinasi_id' => $destinasiId,
+                                'hari_ke' => $hariKe,
+                                'urutan' => $idx + 1,
+                                'slot' => $item['slot'] ?? 'pagi',
+                                'slot_label' => $item['slot_label'] ?? ucfirst($item['slot'] ?? 'Pagi'),
+                                'jam_mulai' => $item['jam_mulai'] ?? '08:30',
+                                'jam_selesai' => $item['jam_selesai'] ?? '10:00',
+                                'durasi_menit' => (int) ($item['durasi_menit'] ?? 90),
+                                'alasan' => $item['alasan'] ?? null,
+                                'is_locked' => false,
+                                'sumber' => 'generator',
+                            ]);
                         }
                     }
                 }
@@ -211,34 +160,34 @@ class PesananController extends Controller
                 $pesanan = Pesanan::create([
                     'user_id' => $user->id,
                     'itinerary_id' => $itineraryModel->id,
-                    'kode_tiket' => null, // Dibuat otomatis saat admin validasi pembayaran
+                    'kode_tiket' => null,
                     'tgl_pesan' => Carbon::today(),
-                    'total_bayar' => $totalBayarInput,
-                    'status_pembayaran' => 'menunggu_verifikasi',
-                    'bukti_upload' => $buktiPath,
-                    'status_pesanan' => 'menunggu_konfirmasi',
-                    'expires_at' => Carbon::now()->addHours(24),
+                    'total_bayar' => $totalBayar,
+                    'status_pembayaran' => 'belum_bayar',
+                    'bukti_upload' => null,
+                    'status_pesanan' => 'menunggu_pembayaran',
+                    'expires_at' => Carbon::now()->addHours($expiryHours),
                 ]);
 
-                // 4. PESANAN TOUR GUIDE (DENGAN ROW-LOCK PESSIMISTIC)
+                // 4. Pesanan Tour Guide (dengan row-lock pessimistic)
                 if ($selectedGuideId) {
                     $guide = TourGuide::with('user')->find($selectedGuideId);
+
                     if ($guide) {
-                        // Kunci baris ketersediaan guide pada tanggal-tanggal perjalanan (Anti double-booking)
                         $availabilities = GuideAvailability::where('guide_id', $guide->id)
                             ->whereIn('tanggal', $dates)
                             ->lockForUpdate()
                             ->get();
 
-                        // Validasi ketersediaan seluruh tanggal
-                        $isFullyAvailable = ($availabilities->count() === count($dates)) &&
-                            $availabilities->every(fn ($a) => $a->status === 'tersedia');
+                        $isFullyAvailable = ($availabilities->count() === count($dates))
+                            && $availabilities->every(fn ($a) => $a->status === 'tersedia');
 
                         if (! $isFullyAvailable) {
-                            throw new \Exception("Pemandu wisata {$guide->user->nama} baru saja dipesan oleh pengguna lain untuk salah satu tanggal perjalanan Anda. Silakan pilih pemandu lain.");
+                            throw ValidationException::withMessages([
+                                'pesanan' => "Pemandu wisata {$guide->user->nama} baru saja dipesan oleh pengguna lain untuk salah satu tanggal perjalanan Anda. Silakan pilih pemandu lain.",
+                            ]);
                         }
 
-                        // Kunci status menjadi 'ditahan'
                         foreach ($availabilities as $avail) {
                             $avail->update([
                                 'status' => 'ditahan',
@@ -246,18 +195,16 @@ class PesananController extends Controller
                             ]);
                         }
 
-                        // Buat entri PesananGuide
-                        $pesananGuide = PesananGuide::create([
+                        PesananGuide::create([
                             'pesanan_id' => $pesanan->id,
                             'guide_id' => $guide->id,
                             'tanggal_mulai' => $startDate,
                             'tanggal_selesai' => $endDate,
                             'tarif_snapshot' => $guide->tarif_per_hari,
                             'status' => 'menunggu_konfirmasi_guide',
-                            'expires_at' => Carbon::now()->addMinutes(120),
+                            'expires_at' => Carbon::now()->addHours($expiryHours),
                         ]);
 
-                        // Notifikasi ke Guide
                         Notification::create([
                             'user_id' => $guide->user_id,
                             'tipe' => 'booking_guide',
@@ -267,7 +214,7 @@ class PesananController extends Controller
                     }
                 }
 
-                // 5. PESANAN TRAVEL GEAR (DENGAN ROW-LOCK PESSIMISTIC)
+                // 5. Pesanan Travel Gear (dengan row-lock pessimistic)
                 if (! empty($selectedGears)) {
                     foreach ($selectedGears as $gearId => $qty) {
                         $qty = (int) $qty;
@@ -275,14 +222,15 @@ class PesananController extends Controller
                             continue;
                         }
 
-                        // Kunci baris travel gear untuk cek stok
                         $gear = TravelGear::with('mitra')->where('id', $gearId)->lockForUpdate()->first();
                         if (! $gear) {
                             continue;
                         }
 
                         if ($gear->stokTersedia($startDate, $endDate) < $qty) {
-                            throw new \Exception("Stok barang '{$gear->nama_barang}' dari mitra {$gear->mitra->nama_usaha} tidak mencukupi untuk rentang tanggal tersebut.");
+                            throw ValidationException::withMessages([
+                                'pesanan' => "Stok barang '{$gear->nama_barang}' dari mitra ".($gear->mitra?->nama_usaha ?? 'Mitra').' tidak mencukupi untuk rentang tanggal tersebut.',
+                            ]);
                         }
 
                         $itemDurasi = ($gear->tipe === 'sewa') ? $durasi : 1;
@@ -298,6 +246,7 @@ class PesananController extends Controller
                             'deposit_snapshot' => $gear->deposit,
                             'subtotal' => $itemSubtotal,
                             'deposit_total' => $itemDeposit,
+                            'jumlah_hari' => $itemDurasi,
                             'durasi_hari' => $itemDurasi,
                             'tanggal_mulai' => $startDate,
                             'tanggal_selesai' => $endDate,
@@ -305,7 +254,6 @@ class PesananController extends Controller
                             'status' => 'menunggu_konfirmasi_mitra',
                         ]);
 
-                        // Tahan stok reservasi
                         GearReservation::create([
                             'gear_id' => $gear->id,
                             'pesanan_item_id' => $pesananItem->id,
@@ -315,7 +263,6 @@ class PesananController extends Controller
                             'status' => 'ditahan',
                         ]);
 
-                        // Notifikasi ke Mitra
                         Notification::create([
                             'user_id' => $gear->mitra->user_id,
                             'tipe' => 'pesanan_gear',
@@ -327,37 +274,47 @@ class PesananController extends Controller
 
                 // 6. Audit Log
                 AuditLog::record($user->id, 'create_pesanan', 'Pesanan', $pesanan->id, [
-                    'total_bayar' => $totalBayarInput,
+                    'total_bayar' => $totalBayar,
                     'guide_id' => $selectedGuideId,
                     'gears_count' => count($selectedGears),
+                    'payment_channel' => 'midtrans',
                 ]);
 
                 return $pesanan;
             });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('pesanan.store.failed', [
+                'user_id' => $user->id,
+                'message' => $e->getMessage(),
+            ]);
 
-            // Sinkronisasi kompatibilitas: tulis juga ke pesanan.json tanpa menghapus file lama
-            $legacyPesanan = [
-                'id' => $pesanan->id,
-                'email' => $user->email,
-                'jenis_paket' => $isBundle ? 'bundle' : 'custom',
-                'tgl_pesan' => now()->toDateString(),
-                'total_bayar' => $totalBayarInput,
-                'bukti_upload' => $buktiPath,
-                'status_pesanan' => 'menunggu_validasi',
-                'kode_tiket' => null,
-                'itinerary' => $itinerary,
-                'preferensi' => $preferensi,
-            ];
-            JsonStore::append('pesanan.json', $legacyPesanan);
-
-            // Bersihkan sesi
-            session()->forget(['itinerary', 'preferensi', 'selected_guide', 'selected_gears', 'is_bundle']);
-
-            return redirect()->route('pesanan.index')->with('success', 'Pesanan #'.$pesanan->id.' berhasil dibuat! Pembayaran Anda sedang diverifikasi admin.');
-
-        } catch (\Exception $e) {
-            return back()->withInput()->with('error', $e->getMessage());
+            return back()->withInput()->with('error', 'Terjadi kesalahan saat membuat pesanan. Silakan coba lagi.');
         }
+
+        session()->forget(['itinerary', 'preferensi', 'selected_guide', 'selected_gears', 'is_bundle']);
+
+        return redirect()
+            ->route('pesanan.bayar', $pesanan)
+            ->with('success', 'Pesanan #'.$pesanan->id.' berhasil dibuat. Silakan selesaikan pembayaran.');
+    }
+
+    public function bayar(Pesanan $pesanan): View|RedirectResponse
+    {
+        abort_unless((int) $pesanan->user_id === (int) Auth::id(), 403);
+
+        if ($pesanan->status_pembayaran === 'lunas') {
+            return redirect()->route('pesanan.index')->with('info', 'Pesanan ini sudah lunas.');
+        }
+
+        abort_unless($pesanan->status_pembayaran === 'belum_bayar', 404);
+
+        $pesanan->loadMissing(['itinerary', 'pesananGuide.guide.user', 'items.gear']);
+
+        $midtransReady = $this->midtrans->isConfigured();
+
+        return view('pesanan.bayar', compact('pesanan', 'midtransReady'));
     }
 
     public function index(): View
@@ -373,14 +330,20 @@ class PesananController extends Controller
             $pesananEloquent = collect();
         }
 
-        // Mapping agar kompatibel penuh dengan blade view lama maupun baru
+        // Mapping agar kompatibel penuh dengan blade view lama maupun baru.
         $pesanan = $pesananEloquent->map(function (Pesanan $p) {
             return [
                 'id' => $p->id,
                 'email' => $p->user->email ?? '',
                 'tgl_pesan' => $p->tgl_pesan ? $p->tgl_pesan->format('d M Y') : now()->format('d M Y'),
                 'total_bayar' => $p->total_bayar,
-                'status_pesanan' => $p->status_pembayaran === 'lunas' ? 'lunas' : ($p->status_pembayaran === 'ditolak' ? 'ditolak' : 'menunggu_validasi'),
+                'status_pesanan' => match (true) {
+                    $p->status_pembayaran === 'lunas' => 'lunas',
+                    $p->status_pembayaran === 'ditolak' => 'ditolak',
+                    $p->status_pembayaran === 'refund' => 'refund',
+                    $p->status_pembayaran === 'menunggu_verifikasi' => 'menunggu_validasi',
+                    default => 'menunggu_pembayaran',
+                },
                 'status_pesanan_raw' => $p->status_pesanan,
                 'status_pembayaran' => $p->status_pembayaran,
                 'kode_tiket' => $p->kode_tiket,
@@ -389,7 +352,7 @@ class PesananController extends Controller
             ];
         });
 
-        // Jika DB kosong (misal belum ada pesanan baru), tampilkan data lama dari JsonStore
+        // Jika DB kosong (misal belum ada pesanan baru), tampilkan data lama dari JsonStore.
         if ($pesanan->isEmpty() && $user) {
             $allPesanan = JsonStore::read('pesanan.json');
             $pesanan = collect($allPesanan)->where('email', $user->email)->values();
@@ -400,23 +363,31 @@ class PesananController extends Controller
 
     /**
      * Ekstrak daftar tanggal unik dari jadwal itinerary.
+     *
+     * @return array<int, string>
      */
     protected function extractDatesFromItinerary(array $itinerary): array
     {
         $dates = [];
+
         if (! empty($itinerary['jadwal']) && is_array($itinerary['jadwal'])) {
             foreach ($itinerary['jadwal'] as $day) {
-                if (! empty($day['tanggal'])) {
-                    try {
-                        $dates[] = Carbon::parse($day['tanggal'])->toDateString();
-                    } catch (\Exception $e) {
-                    }
+                if (empty($day['tanggal'])) {
+                    continue;
+                }
+
+                try {
+                    $dates[] = Carbon::parse($day['tanggal'])->toDateString();
+                } catch (\Exception) {
+                    // Abaikan tanggal yang tidak valid.
                 }
             }
         }
+
         if (empty($dates)) {
             $start = Carbon::today();
             $durasi = (int) ($itinerary['durasi'] ?? 1);
+
             for ($i = 0; $i < $durasi; $i++) {
                 $dates[] = $start->copy()->addDays($i)->toDateString();
             }

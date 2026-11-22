@@ -21,6 +21,7 @@ class Pesanan extends Model
             'tgl_pesan' => 'date',
             'total_bayar' => 'integer',
             'expires_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -42,6 +43,16 @@ class Pesanan extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PesananItem::class);
+    }
+
+    public function midtransOrders(): HasMany
+    {
+        return $this->hasMany(MidtransOrder::class);
+    }
+
+    public function latestMidtransOrder(): HasOne
+    {
+        return $this->hasOne(MidtransOrder::class)->latestOfMany();
     }
 
     public function isLunas(): bool

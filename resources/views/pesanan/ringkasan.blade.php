@@ -82,14 +82,20 @@
 
     {{-- Total --}}
     <x-card class="p-6 mb-8">
-        @if($isBundle)
+        @if($isBundle && $discount > 0)
             <div class="flex items-center justify-between text-sm mb-2">
                 <span class="text-muted">Subtotal</span>
                 <span class="text-text">Rp {{ number_format(($guideCost + $gearCost), 0, ',', '.') }}</span>
             </div>
             <div class="flex items-center justify-between text-sm mb-2">
                 <span class="text-terracotta">Diskon Bundle ({{ $bundleDiscount * 100 }}%)</span>
-                <span class="text-terracotta">- Rp {{ number_format(($guideCost + $gearCost) - $totalBayar, 0, ',', '.') }}</span>
+                <span class="text-terracotta">- Rp {{ number_format($discount, 0, ',', '.') }}</span>
+            </div>
+        @endif
+        @if($depositCost > 0)
+            <div class="flex items-center justify-between text-sm mb-2">
+                <span class="text-muted">Deposit (dikembalikan setelah gear kembali)</span>
+                <span class="text-text">Rp {{ number_format($depositCost, 0, ',', '.') }}</span>
             </div>
         @endif
         <div class="flex items-center justify-between border-t border-line pt-3">
@@ -98,25 +104,16 @@
         </div>
     </x-card>
 
-    {{-- Upload bukti pembayaran --}}
+    {{-- Lanjut ke pembayaran Midtrans --}}
     <x-card class="p-6 mb-8">
-        <h2 class="font-inter font-semibold text-text text-sm uppercase tracking-wider mb-4">Upload Bukti Pembayaran</h2>
-        <p class="text-muted text-sm mb-4">Transfer ke rekening BCA 1234567890 a.n. GianyarPlanner, lalu unggah bukti di bawah ini.</p>
+        <h2 class="font-inter font-semibold text-text text-sm uppercase tracking-wider mb-2">Pembayaran Aman via Midtrans</h2>
+        <p class="text-muted text-sm mb-4">
+            Anda akan diarahkan ke halaman pembayaran Midtrans. Pesanan akan dikonfirmasi otomatis setelah pembayaran berhasil.
+        </p>
 
-        <form method="POST" action="{{ route('pesanan.store') }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('pesanan.store') }}">
             @csrf
-            <input type="hidden" name="total_bayar" value="{{ $totalBayar }}" />
-
-            <div class="mb-4">
-                <label for="bukti_upload" class="block text-sm font-medium text-text mb-2">Bukti Transfer (JPG, PNG, atau PDF, maks 2MB)</label>
-                <input type="file" name="bukti_upload" id="bukti_upload" accept=".jpg,.jpeg,.png,.pdf" required
-                    class="block w-full text-sm text-text border border-line rounded p-3 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-forest file:text-white hover:file:bg-forest-dark" />
-                @error('bukti_upload')
-                    <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <x-button type="submit" class="w-full">Konfirmasi Pesanan</x-button>
+            <x-button type="submit" class="w-full">Lanjut ke Pembayaran</x-button>
         </form>
     </x-card>
 

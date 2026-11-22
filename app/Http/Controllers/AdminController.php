@@ -3,15 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
-use App\Models\GuideAvailability;
 use App\Models\Mitra;
 use App\Models\Notification;
 use App\Models\Pesanan;
 use App\Models\TourGuide;
 use App\Models\User;
+use App\Services\Payment\PaymentSettlementService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdminController extends Controller
@@ -24,13 +25,13 @@ class AdminController extends Controller
             'approved_guides' => TourGuide::where('status_verifikasi', 'approved')->count(),
             'pending_mitras' => Mitra::where('status_verifikasi', 'pending')->count(),
             'approved_mitras' => Mitra::where('status_verifikasi', 'approved')->count(),
-            'menunggu_bayar_count' => Pesanan::where('status_pembayaran', 'menunggu_verifikasi')->count(),
+            'menunggu_bayar_count' => Pesanan::whereIn('status_pembayaran', ['belum_bayar', 'menunggu_verifikasi'])->count(),
             'pesanan_lunas_count' => Pesanan::where('status_pembayaran', 'lunas')->count(),
         ];
 
         $recentPendingGuides = TourGuide::with('user')->where('status_verifikasi', 'pending')->latest()->take(5)->get();
         $recentPendingMitras = Mitra::with('user')->where('status_verifikasi', 'pending')->latest()->take(5)->get();
-        $recentPayments = Pesanan::with('user')->where('status_pembayaran', 'menunggu_verifikasi')->latest()->take(5)->get();
+        $recentPayments = Pesanan::with('user')->whereIn('status_pembayaran', ['belum_bayar', 'menunggu_verifikasi'])->latest()->take(5)->get();
         $recentAuditLogs = AuditLog::with('actor')->latest('created_at')->take(8)->get();
 
         return view('admin.dashboard', compact('metrics', 'recentPendingGuides', 'recentPendingMitras', 'recentPayments', 'recentAuditLogs'));
@@ -240,7 +241,7 @@ class AdminController extends Controller
 
     public function pembayaran(Request $request): View
     {
-        $status = $request->query('status', 'menunggu_verifikasi');
+        $status = $request->query('status', 'all');
 
         $query = Pesanan::with(['user', 'pesananGuide.guide.user', 'items.gear'])->latest('tgl_pesan');
         if ($status !== 'all') {
@@ -252,90 +253,47 @@ class AdminController extends Controller
         return view('admin.pembayaran.index', compact('pesanans', 'status'));
     }
 
-    public function verifikasiPembayaran(Request $request, int $id): RedirectResponse
-    {
-        $action = $request->input('action'); // 'setujui' | 'tolak'
-        $catatan = $request->input('catatan_admin');
+    /**
+     * Verifikasi manual hanya dipertahankan untuk pesanan legacy yang masih
+     * memakai transfer bank. Pesanan baru diselesaikan lewat webhook Midtrans.
+     */
+    public function verifikasiPembayaran(
+        Request $request,
+        int $id,
+        PaymentSettlementService $settlement,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'action' => 'required|in:setujui,tolak',
+            'catatan_admin' => 'nullable|string|max:500',
+        ]);
 
         $pesanan = Pesanan::with(['user', 'pesananGuide', 'items.reservation', 'itinerary'])->findOrFail($id);
 
-        if ($action === 'setujui') {
-            $pesanan->status_pembayaran = 'lunas';
-            $pesanan->status_pesanan = 'terkonfirmasi';
-            $pesanan->catatan_admin = $catatan;
-            if (! $pesanan->kode_tiket) {
-                $pesanan->kode_tiket = 'GNY-'.strtoupper(substr(uniqid(), -6));
-            }
-            $pesanan->save();
-
-            // Kunci itinerary agar tidak berubah setelah lunas
-            if ($pesanan->itinerary) {
-                $pesanan->itinerary->update(['status' => 'terkunci']);
-            }
-
-            // Update status guide & jadikan ketersediaan 'terpesan'
-            if ($pesanan->pesananGuide) {
-                $pesanan->pesananGuide->update(['status' => 'terkonfirmasi']);
-                GuideAvailability::where('guide_id', $pesanan->pesananGuide->guide_id)
-                    ->where('booking_ref', 'PESANAN-'.$pesanan->id)
-                    ->update(['status' => 'terpesan']);
-            }
-
-            // Update status items gear & konfirmasi reservasi stok
-            foreach ($pesanan->items as $item) {
-                $item->update(['status' => 'dikonfirmasi_mitra']);
-                if ($item->reservation) {
-                    $item->reservation->update(['status' => 'dikonfirmasi']);
-                }
-            }
-
-            Notification::create([
-                'user_id' => $pesanan->user_id,
-                'tipe' => 'pembayaran',
-                'judul' => 'Pembayaran Terverifikasi!',
-                'isi' => "Pembayaran pesanan #{$pesanan->id} telah disetujui. Kode tiket: {$pesanan->kode_tiket}.",
-            ]);
-
-            AuditLog::record(Auth::id(), 'approve_payment', 'Pesanan', $pesanan->id, [
-                'total_bayar' => $pesanan->total_bayar,
-                'kode_tiket' => $pesanan->kode_tiket,
-            ]);
-
-            return back()->with('success', "Pembayaran pesanan #{$pesanan->id} disetujui. Tiket {$pesanan->kode_tiket} diterbitkan.");
+        if (! $pesanan->bukti_upload || $pesanan->status_pembayaran !== 'menunggu_verifikasi') {
+            return back()->with('error', 'Pesanan ini bukan pesanan transfer manual yang menunggu verifikasi.');
         }
 
-        // Jika Ditolak
-        $pesanan->status_pembayaran = 'ditolak';
-        $pesanan->catatan_admin = $catatan ?? 'Bukti pembayaran tidak valid atau transfer belum masuk.';
-        $pesanan->save();
+        DB::transaction(function () use ($validated, $pesanan, $settlement) {
+            $locked = Pesanan::whereKey($pesanan->id)->lockForUpdate()->firstOrFail();
 
-        // Lepas ketersediaan guide yang ditahan
-        if ($pesanan->pesananGuide) {
-            $pesanan->pesananGuide->update(['status' => 'dibatalkan']);
-            GuideAvailability::where('guide_id', $pesanan->pesananGuide->guide_id)
-                ->where('booking_ref', 'PESANAN-'.$pesanan->id)
-                ->update(['status' => 'tersedia', 'booking_ref' => null]);
-        }
+            if ($validated['action'] === 'setujui') {
+                $settlement->settle($locked, 'admin_legacy', [
+                    'actor_id' => Auth::id(),
+                    'catatan' => $validated['catatan_admin'] ?? null,
+                ]);
 
-        // Lepas reservasi stok
-        foreach ($pesanan->items as $item) {
-            if ($item->reservation) {
-                $item->reservation->update(['status' => 'dibatalkan']);
+                return;
             }
-        }
 
-        Notification::create([
-            'user_id' => $pesanan->user_id,
-            'tipe' => 'pembayaran',
-            'judul' => 'Pembayaran Ditolak',
-            'isi' => "Pembayaran pesanan #{$pesanan->id} ditolak: {$pesanan->catatan_admin}.",
-        ]);
+            $settlement->fail(
+                $locked,
+                'admin_legacy',
+                $validated['catatan_admin'] ?? 'Bukti pembayaran tidak valid atau transfer belum masuk.',
+                ['actor_id' => Auth::id()],
+            );
+        });
 
-        AuditLog::record(Auth::id(), 'reject_payment', 'Pesanan', $pesanan->id, [
-            'alasan' => $pesanan->catatan_admin,
-        ]);
-
-        return back()->with('success', "Pembayaran pesanan #{$pesanan->id} ditolak.");
+        return back()->with('success', "Status pembayaran pesanan #{$pesanan->id} berhasil diperbarui.");
     }
 
     public function auditLogs(): View

@@ -6,13 +6,13 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div>
             <a href="{{ route('admin.dashboard') }}" class="text-xs text-muted hover:text-text mb-1 inline-block">← Kembali ke Dashboard</a>
-            <h1 class="font-playfair text-3xl text-text">Verifikasi Pembayaran Pesanan</h1>
-            <p class="text-xs text-muted mt-1">Periksa bukti transfer dan terbitkan kode tiket resmi wisatawan.</p>
+            <h1 class="font-playfair text-3xl text-text">Monitoring Pembayaran Pesanan</h1>
+            <p class="text-xs text-muted mt-1">Pantau status pembayaran Midtrans. Verifikasi manual hanya untuk pesanan transfer legacy.</p>
         </div>
 
         {{-- Filter Status --}}
-        <div class="flex gap-2">
-            @foreach(['menunggu_verifikasi' => 'Menunggu Verifikasi', 'lunas' => 'Lunas', 'ditolak' => 'Ditolak', 'all' => 'Semua'] as $key => $label)
+        <div class="flex flex-wrap gap-2">
+            @foreach(['belum_bayar' => 'Belum Bayar', 'menunggu_verifikasi' => 'Legacy Transfer', 'lunas' => 'Lunas', 'ditolak' => 'Ditolak', 'refund' => 'Refund', 'all' => 'Semua'] as $key => $label)
                 <a href="{{ route('admin.pembayaran.index', ['status' => $key]) }}"
                     class="px-3 py-1.5 rounded text-xs font-inter font-medium {{ $status === $key ? 'bg-forest text-white' : 'border border-line text-muted hover:border-text' }}">
                     {{ $label }}
@@ -30,6 +30,14 @@
 
     <div class="flex flex-col gap-6">
         @forelse($pesanans as $p)
+            @php
+                $badge = match ($p->status_pembayaran) {
+                    'lunas' => 'bg-green-100 text-green-800',
+                    'belum_bayar', 'menunggu_verifikasi' => 'bg-yellow-100 text-yellow-800',
+                    'refund' => 'bg-purple-100 text-purple-800',
+                    default => 'bg-red-100 text-red-800',
+                };
+            @endphp
             <x-card class="p-6">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-line">
                     <div>
@@ -40,7 +48,7 @@
                                     {{ $p->kode_tiket }}
                                 </span>
                             @endif
-                            <span class="px-2.5 py-0.5 rounded text-xs font-semibold {{ $p->status_pembayaran === 'lunas' ? 'bg-green-100 text-green-800' : ($p->status_pembayaran === 'menunggu_verifikasi' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800') }}">
+                            <span class="px-2.5 py-0.5 rounded text-xs font-semibold {{ $badge }}">
                                 {{ ucfirst(str_replace('_', ' ', $p->status_pembayaran)) }}
                             </span>
                         </div>
@@ -79,24 +87,55 @@
                         @endforeach
                     </div>
 
-                    {{-- Bukti Pembayaran & Aksi --}}
+                    {{-- Info Midtrans / Legacy Transfer --}}
                     <div class="flex flex-col justify-between">
                         <div>
-                            <h4 class="font-bold text-text uppercase text-[11px] mb-2 tracking-wider">Bukti Transfer:</h4>
+                            <h4 class="font-bold text-text uppercase text-[11px] mb-2 tracking-wider">Pembayaran:</h4>
+
+                            @if($p->midtrans_order_id)
+                                <div class="p-3 bg-white border border-line rounded text-muted flex flex-col gap-1">
+                                    <div class="flex justify-between gap-3">
+                                        <span>Order ID</span>
+                                        <span class="font-mono text-text">{{ $p->midtrans_order_id }}</span>
+                                    </div>
+                                    <div class="flex justify-between gap-3">
+                                        <span>Status Midtrans</span>
+                                        <span class="font-semibold text-text">{{ $p->midtrans_status ?? '-' }}</span>
+                                    </div>
+                                    <div class="flex justify-between gap-3">
+                                        <span>Metode</span>
+                                        <span class="text-text">{{ $p->midtrans_payment_type ?? '-' }}</span>
+                                    </div>
+                                    @if($p->midtrans_transaction_id)
+                                        <div class="flex justify-between gap-3">
+                                            <span>Transaction ID</span>
+                                            <span class="font-mono text-text text-[10px]">{{ $p->midtrans_transaction_id }}</span>
+                                        </div>
+                                    @endif
+                                    @if($p->paid_at)
+                                        <div class="flex justify-between gap-3">
+                                            <span>Dibayar</span>
+                                            <span class="text-text">{{ $p->paid_at->format('d M Y H:i') }}</span>
+                                        </div>
+                                    @endif
+                                </div>
+                            @else
+                                <p class="text-muted italic">Belum ada transaksi Midtrans.</p>
+                            @endif
+
                             @if($p->bukti_upload)
+                                <h4 class="font-bold text-text uppercase text-[11px] mt-4 mb-2 tracking-wider">Bukti Transfer Legacy:</h4>
                                 <div class="p-3 bg-white border border-line rounded flex items-center justify-between">
                                     <span class="truncate max-w-xs text-muted">{{ basename($p->bukti_upload) }}</span>
                                     <a href="/storage/{{ $p->bukti_upload }}" target="_blank" class="px-3 py-1 bg-forest text-white rounded text-[11px] font-semibold hover:bg-forest-dark">
-                                        Lihat Bukti Transfer ↗
+                                        Lihat Bukti ↗
                                     </a>
                                 </div>
-                            @else
-                                <p class="text-muted italic">Belum ada bukti pembayaran yang diunggah.</p>
                             @endif
                         </div>
 
-                        {{-- Form Verifikasi Admin --}}
-                        @if($p->status_pembayaran === 'menunggu_verifikasi')
+                        {{-- Form Verifikasi Admin (hanya legacy transfer manual) --}}
+                        @if($p->status_pembayaran === 'menunggu_verifikasi' && $p->bukti_upload)
                             <form method="POST" action="{{ route('admin.pembayaran.verify', $p->id) }}" class="mt-4 pt-4 border-t border-line flex flex-col gap-3">
                                 @csrf
                                 <input type="text" name="catatan_admin" placeholder="Catatan admin (opsional untuk persetujuan, wajib jika tolak)"

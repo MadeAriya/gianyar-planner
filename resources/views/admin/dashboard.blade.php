@@ -33,7 +33,7 @@
             <p class="text-xs text-muted mt-1">{{ $metrics['approved_mitras'] }} Mitra Disetujui</p>
         </x-card>
         <x-card class="p-5">
-            <p class="text-xs font-inter font-semibold text-muted uppercase">Verifikasi Pembayaran</p>
+            <p class="text-xs font-inter font-semibold text-muted uppercase">Pembayaran Tertunda</p>
             <p class="font-playfair text-3xl font-bold text-forest mt-2">{{ $metrics['menunggu_bayar_count'] }}</p>
             <p class="text-xs text-muted mt-1">{{ $metrics['pesanan_lunas_count'] }} Pesanan Lunas</p>
         </x-card>

@@ -15,16 +15,20 @@
         @foreach($pesanan as $p)
             @php
                 $statusColors = [
+                    'belum_bayar' => 'bg-yellow-100 text-yellow-800',
                     'menunggu_pembayaran' => 'bg-yellow-100 text-yellow-800',
                     'menunggu_validasi' => 'bg-blue-100 text-blue-800',
                     'lunas' => 'bg-green-100 text-green-800',
                     'ditolak' => 'bg-red-100 text-red-800',
+                    'refund' => 'bg-purple-100 text-purple-800',
                 ];
                 $statusLabel = [
+                    'belum_bayar' => 'Menunggu Pembayaran',
                     'menunggu_pembayaran' => 'Menunggu Pembayaran',
                     'menunggu_validasi' => 'Menunggu Validasi',
                     'lunas' => 'Lunas',
                     'ditolak' => 'Ditolak',
+                    'refund' => 'Dikembalikan',
                 ];
                 $color = $statusColors[$p['status_pesanan']] ?? 'bg-gray-100 text-gray-800';
                 $label = $statusLabel[$p['status_pesanan']] ?? $p['status_pesanan'];
@@ -37,14 +41,20 @@
                     </div>
                     <span class="inline-block px-3 py-1 rounded-full text-xs font-medium {{ $color }}">{{ $label }}</span>
                 </div>
-                <div class="mt-4 flex items-center justify-between">
+                <div class="mt-4 flex items-center justify-between gap-4">
                     <p class="font-inter font-bold text-text">Rp {{ number_format($p['total_bayar'], 0, ',', '.') }}</p>
-                    @if($p['status_pesanan'] === 'lunas' && !empty($p['kode_tiket']))
-                        <div class="text-right">
+
+                    <div class="text-right">
+                        @if($p['status_pesanan'] === 'lunas' && !empty($p['kode_tiket']))
                             <p class="text-xs text-muted">Kode Tiket</p>
                             <p class="font-mono font-bold text-forest text-lg">{{ $p['kode_tiket'] }}</p>
-                        </div>
-                    @endif
+                        @elseif(in_array($p['status_pesanan'], ['belum_bayar', 'menunggu_pembayaran'], true))
+                            <a href="{{ route('pesanan.bayar', $p['id']) }}"
+                               class="inline-block px-4 py-2 bg-forest text-white rounded text-xs font-semibold hover:bg-forest-dark">
+                                Bayar Sekarang →
+                            </a>
+                        @endif
+                    </div>
                 </div>
             </x-card>
         @endforeach

@@ -6,6 +6,7 @@ use App\Http\Controllers\DokumenController;
 use App\Http\Controllers\GuideDashboardController;
 use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEditController;
+use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\MitraDashboardController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PreferensiController;
@@ -25,6 +26,10 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Webhook Midtrans (tanpa auth, CSRF dikecualikan di bootstrap/app.php)
+Route::post('/midtrans/notification', [MidtransController::class, 'notification'])
+    ->name('midtrans.notification');
 
 // Halaman Status Pengajuan (Khusus Akun Pending / Rejected yang sudah login)
 Route::middleware('auth.check')->group(function () {
@@ -47,6 +52,8 @@ Route::middleware(['auth.check', 'role:user', 'active.account'])->group(function
 
     Route::get('/pesanan/ringkasan', [PesananController::class, 'ringkasan'])->name('pesanan.ringkasan');
     Route::post('/pesanan', [PesananController::class, 'store'])->name('pesanan.store');
+    Route::get('/pesanan/{pesanan}/bayar', [PesananController::class, 'bayar'])->name('pesanan.bayar');
+    Route::post('/pesanan/{pesanan}/snap', [MidtransController::class, 'createSnap'])->name('pesanan.snap');
     Route::get('/pesanan', [PesananController::class, 'index'])->name('pesanan.index');
 
     // Itinerary Edit RESTful Endpoints (Smart Swap, Lock, Reorder, Undo, Redo, Blacklist)

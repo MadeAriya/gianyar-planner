@@ -19,7 +19,13 @@ class PesananItem extends Model
         return [
             'qty' => 'integer',
             'harga_snapshot' => 'integer',
+            'deposit_snapshot' => 'integer',
+            'subtotal' => 'integer',
+            'deposit_total' => 'integer',
             'jumlah_hari' => 'integer',
+            'durasi_hari' => 'integer',
+            'tanggal_mulai' => 'date',
+            'tanggal_selesai' => 'date',
             'expires_at' => 'datetime',
         ];
     }
