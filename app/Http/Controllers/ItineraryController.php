@@ -146,8 +146,16 @@ class ItineraryController extends Controller
         $itinerary = session('itinerary', []);
         $preferensi = session('preferensi', []);
 
-        if ($request->filled('guide_id')) {
-            session(['selected_guide' => (int) $request->guide_id]);
+        if ($request->has('guide_id')) {
+            $guideId = $request->input('guide_id');
+
+            // Klik ulang card guide yang sudah terpilih mengirim nilai kosong,
+            // artinya user membatalkan pilihan.
+            if (is_numeric($guideId)) {
+                session(['selected_guide' => (int) $guideId]);
+            } else {
+                session()->forget('selected_guide');
+            }
         }
 
         $gears = [];

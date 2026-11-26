@@ -111,25 +111,39 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Guide selection (radio behavior)
-    document.querySelectorAll('[data-guide-select]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const id = btn.dataset.guideSelect;
-            const guideInput = document.getElementById('selected-guide-input');
-            if (guideInput) guideInput.value = id;
+    // Guide selection: klik di mana saja pada card. Klik card yang sama
+    // saat sudah terpilih akan membatalkan pilihan.
+    const guideInput = document.getElementById('selected-guide-input');
 
-            document.querySelectorAll('[data-guide-card]').forEach((c) => {
-                const isSelected = c.dataset.guideCard === id;
-                c.classList.toggle('border-forest', isSelected);
-                c.classList.toggle('ring-1', isSelected);
-                c.classList.toggle('ring-forest', isSelected);
-                c.classList.toggle('border-line', !isSelected);
-                const check = c.querySelector('.guide-check');
-                if (check) check.classList.toggle('hidden', !isSelected);
-                const btnText = c.querySelector('[data-guide-select]');
-                if (btnText) btnText.textContent = isSelected ? 'Terpilih' : 'Pilih';
-            });
-            recalcTotal();
+    function applyGuideSelection(id) {
+        document.querySelectorAll('[data-guide-card]').forEach((card) => {
+            const isSelected = id !== '' && card.dataset.guideCard === id;
+            card.classList.toggle('border-forest', isSelected);
+            card.classList.toggle('ring-1', isSelected);
+            card.classList.toggle('ring-forest', isSelected);
+            card.classList.toggle('border-line', !isSelected);
+            card.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+            const check = card.querySelector('.guide-check');
+            if (check) check.classList.toggle('hidden', !isSelected);
+            const label = card.querySelector('[data-guide-select]');
+            if (label) label.textContent = isSelected ? 'Terpilih' : 'Pilih';
+        });
+    }
+
+    function toggleGuide(id) {
+        const next = guideInput && guideInput.value === id ? '' : id;
+        if (guideInput) guideInput.value = next;
+        applyGuideSelection(next);
+        recalcTotal();
+    }
+
+    document.querySelectorAll('[data-guide-card]').forEach((card) => {
+        card.addEventListener('click', () => toggleGuide(card.dataset.guideCard));
+        card.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                toggleGuide(card.dataset.guideCard);
+            }
         });
     });
 

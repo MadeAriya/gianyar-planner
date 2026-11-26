@@ -356,7 +356,10 @@
                             $isSelectedGuide = ($selectedGuide == $gId);
                         @endphp
                         <x-card data-guide-card="{{ $gId }}"
-                            class="p-4 cursor-pointer transition-all {{ $isSelectedGuide ? 'border-forest ring-1 ring-forest' : 'hover:border-muted' }}">
+                            role="button" tabindex="0"
+                            aria-pressed="{{ $isSelectedGuide ? 'true' : 'false' }}"
+                            aria-label="Pilih tour guide {{ $gNama }}"
+                            class="p-4 cursor-pointer transition-all {{ $isSelectedGuide ? 'border-forest ring-1 ring-forest' : 'hover:border-forest' }}">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex items-start gap-3">
                                     <img src="{{ $gFoto }}" alt="{{ $gNama }}" class="w-12 h-12 rounded-full object-cover flex-shrink-0 mt-0.5" loading="lazy" />
@@ -374,10 +377,10 @@
                                 <div class="text-right flex-shrink-0">
                                     <p class="font-inter font-bold text-xs text-text" data-tarif="{{ $gTarif }}">Rp {{ number_format($gTarif, 0, ',', '.') }}</p>
                                     <p class="text-[10px] text-muted">/ hari</p>
-                                    <button type="button" data-guide-select="{{ $gId }}"
-                                        class="mt-1 px-3 py-1 text-xs rounded border border-line hover:border-forest text-text cursor-pointer">
+                                    <span data-guide-select="{{ $gId }}"
+                                        class="mt-1 inline-block px-3 py-1 text-xs rounded border border-line text-text select-none">
                                         {{ $isSelectedGuide ? 'Terpilih' : 'Pilih' }}
-                                    </button>
+                                    </span>
                                 </div>
                             </div>
                         </x-card>
