@@ -36,6 +36,13 @@
     @else
         <x-alert type="error">
             Pembayaran Midtrans belum dikonfigurasi. Silakan hubungi admin.
+            @if(app()->environment('local'))
+                <span class="block mt-2 text-xs">
+                    Lokal: isi <code>MIDTRANS_CLIENT_KEY</code> dan <code>MIDTRANS_SERVER_KEY</code>
+                    (mode Sandbox, berprefix <code>SB-Mid-</code>) di <code>.env</code>,
+                    lalu jalankan <code>php artisan config:clear</code>.
+                </span>
+            @endif
         </x-alert>
     @endif
 
