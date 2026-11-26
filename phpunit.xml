@@ -10,6 +10,12 @@
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
+            <!-- Skrip uji mandiri (dijalankan via tests/run_all_tests.php), bukan kelas PHPUnit. -->
+            <exclude>tests/Feature/ConcurrencyGuideBookingTest.php</exclude>
+            <exclude>tests/Feature/GearRecommendationTest.php</exclude>
+            <exclude>tests/Feature/ItineraryEditTest.php</exclude>
+            <exclude>tests/Feature/RbacAndAuthorizationTest.php</exclude>
+            <exclude>tests/Feature/StateMachineTest.php</exclude>
         </testsuite>
     </testsuites>
     <source>
