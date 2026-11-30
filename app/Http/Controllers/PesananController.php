@@ -19,7 +19,6 @@ use App\Services\Payment\MidtransService;
 use App\Services\Payment\MidtransStatusSynchronizer;
 use App\Services\Payment\PesananPricingService;
 use App\Services\TicketingService;
-use App\Support\JsonStore;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -474,12 +473,6 @@ class PesananController extends Controller
                 'items_count' => $p->items->count(),
             ];
         });
-
-        // Jika DB kosong (misal belum ada pesanan baru), tampilkan data lama dari JsonStore.
-        if ($pesanan->isEmpty() && $user) {
-            $allPesanan = JsonStore::read('pesanan.json');
-            $pesanan = collect($allPesanan)->where('email', $user->email)->values();
-        }
 
         return view('pesanan.index', compact('pesanan'));
     }

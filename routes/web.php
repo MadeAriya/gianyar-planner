@@ -128,7 +128,4 @@ Route::middleware(['auth.check', 'role:super_admin'])->prefix('admin')->name('ad
 
     // Audit Trail
     Route::get('/audit-logs', [AdminController::class, 'auditLogs'])->name('audit.index');
-
-    // Backward compat link
-    Route::get('/verifikasi-mitra', fn () => redirect()->route('admin.mitras.index'))->name('mitra');
 });
