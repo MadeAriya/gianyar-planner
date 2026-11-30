@@ -78,5 +78,29 @@
             </div>
         @endif
     </x-card>
+    {{-- Jadwal Terkonfirmasi Mendatang --}}
+    <x-card class="p-6">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-line">
+            <h2 class="font-playfair text-xl text-text font-bold">Jadwal Terkonfirmasi Mendatang</h2>
+            <a href="{{ route('guide.bookings', ['status' => 'terkonfirmasi']) }}" class="text-xs text-forest hover:underline">Lihat Jadwal →</a>
+        </div>
+        @if($upcomingSchedules->isEmpty())
+            <p class="text-muted text-xs py-4 text-center">Belum ada jadwal pemanduan terkonfirmasi yang akan datang.</p>
+        @else
+            <div class="flex flex-col divide-y divide-line/60">
+                @foreach($upcomingSchedules as $s)
+                    @php $plan = $s->pesanan->meetingPlan(); @endphp
+                    <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <p class="font-inter font-bold text-sm text-text">{{ $s->pesanan->user->nama ?? 'Wisatawan' }}</p>
+                            <p class="text-xs text-muted">{{ $s->tanggal_mulai->format('d M Y') }} s/d {{ $s->tanggal_selesai->format('d M Y') }}</p>
+                            <p class="text-[11px] text-muted mt-1">{{ $plan['headline'] }}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold self-start sm:self-center">Terkonfirmasi</span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </x-card>
 </div>
 @endsection

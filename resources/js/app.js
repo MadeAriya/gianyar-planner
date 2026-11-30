@@ -56,7 +56,19 @@ document.addEventListener('DOMContentLoaded', () => {
             const d = new Date(checkinInput.value);
             d.setDate(d.getDate() + durasi);
             checkoutInput.value = d.toISOString().split('T')[0];
+
+            const minOut = new Date(checkinInput.value);
+            minOut.setDate(minOut.getDate() + 1);
+            checkoutInput.min = minOut.toISOString().split('T')[0];
         }
+    }
+
+    const checkinField = document.getElementById('tgl_berangkat');
+    if (checkinField) {
+        checkinField.addEventListener('change', () => {
+            const durasi = parseInt(durasiInput?.value || 2);
+            syncCheckoutFromDurasi(durasi);
+        });
     }
 
     // Category multi-select
@@ -190,14 +202,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Gear totals
+        let hasGear = false;
         document.querySelectorAll('[data-gear-harga]').forEach((el) => {
             const id = el.dataset.gearHarga;
             const harga = parseInt(el.dataset.harga || 0);
+            const tipe = el.dataset.gearTipe || 'sewa';
             const qty = parseInt(document.getElementById('gear-qty-' + id)?.value || 0);
-            total += harga * qty * durasi;
+            if (qty > 0) {
+                hasGear = true;
+            }
+            total += tipe === 'sewa' ? harga * qty * durasi : harga * qty;
         });
 
-        if (isBundle && total > 0) {
+        if (isBundle && guideId && hasGear && total > 0) {
             total = Math.round(total * (1 - bundleDiscount));
         }
 

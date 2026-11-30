@@ -19,11 +19,19 @@
             <a href="#" class="hover:text-white transition-colors">Gear</a>
             <a href="#paket" class="hover:text-white transition-colors">Paket</a>
         </nav>
-        @if(session('user'))
-            <a href="{{ route('preferensi.create') }}" class="h-10 px-6 bg-forest text-white text-sm font-medium rounded flex items-center">Dashboard</a>
+        @auth
+            @php
+                $dashboardUrl = match (Auth::user()->role) {
+                    'super_admin', 'admin' => route('admin.dashboard'),
+                    'tour_guide' => route('guide.dashboard'),
+                    'mitra', 'penyedia_gear' => route('mitra.dashboard'),
+                    default => route('preferensi.create'),
+                };
+            @endphp
+            <a href="{{ $dashboardUrl }}" class="h-10 px-6 bg-forest text-white text-sm font-medium rounded flex items-center hover:bg-forest-dark">Dashboard</a>
         @else
             <a href="{{ route('login') }}" class="h-10 px-6 bg-forest text-white text-sm font-medium rounded flex items-center hover:bg-forest-dark">Masuk / Daftar</a>
-        @endif
+        @endauth
     </div>
 </header>
 

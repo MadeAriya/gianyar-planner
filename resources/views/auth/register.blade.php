@@ -160,15 +160,34 @@
 </div>
 
 <script>
-    document.querySelectorAll('[data-role-radio]').forEach(radio => {
-        radio.addEventListener('change', () => {
-            const role = radio.value;
+    (function () {
+        function syncRoleSections(role) {
             const secGuide = document.getElementById('section-guide');
             const secMitra = document.getElementById('section-mitra');
 
-            if (secGuide) secGuide.classList.toggle('hidden', role !== 'tour_guide');
-            if (secMitra) secMitra.classList.toggle('hidden', role !== 'mitra');
+            if (secGuide) {
+                const isGuide = role === 'tour_guide';
+                secGuide.classList.toggle('hidden', !isGuide);
+                secGuide.querySelectorAll('input, select, textarea').forEach(el => {
+                    el.disabled = !isGuide;
+                });
+            }
+
+            if (secMitra) {
+                const isMitra = role === 'mitra';
+                secMitra.classList.toggle('hidden', !isMitra);
+                secMitra.querySelectorAll('input, select, textarea').forEach(el => {
+                    el.disabled = !isMitra;
+                });
+            }
+        }
+
+        const checked = document.querySelector('[data-role-radio]:checked');
+        syncRoleSections(checked ? checked.value : 'user');
+
+        document.querySelectorAll('[data-role-radio]').forEach(radio => {
+            radio.addEventListener('change', () => syncRoleSections(radio.value));
         });
-    });
+    })();
 </script>
 @endsection

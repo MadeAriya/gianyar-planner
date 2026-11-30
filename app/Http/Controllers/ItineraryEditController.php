@@ -284,11 +284,11 @@ class ItineraryEditController extends Controller
      */
     public function duplicate(Request $request, int $id): RedirectResponse|JsonResponse
     {
-        $itinerary = Itinerary::findOrFail($id);
-
         if (! Auth::check()) {
             return redirect()->route('login')->with('info', 'Silakan login terlebih dahulu untuk menduplikat itinerary.');
         }
+
+        $itinerary = $this->getAuthorizedItinerary($id);
 
         $newItin = $this->editService->duplicateItinerary($itinerary, Auth::user());
         session(['itinerary_id' => $newItin->id]);

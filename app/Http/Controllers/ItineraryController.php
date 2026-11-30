@@ -30,7 +30,9 @@ class ItineraryController extends Controller
         $itineraryId = session('itinerary_id');
         $itineraryModel = null;
         if ($itineraryId) {
-            $itineraryModel = Itinerary::with(['items.destinasi', 'exclusions.destinasi'])->find($itineraryId);
+            $itineraryModel = Itinerary::with(['items.destinasi', 'exclusions.destinasi'])
+                ->where('user_id', Auth::id())
+                ->find($itineraryId);
         }
 
         if (! $itineraryModel) {
@@ -321,6 +323,18 @@ class ItineraryController extends Controller
             if (! empty($bundleGears)) {
                 session(['selected_gears' => $bundleGears]);
             }
+        } else {
+            // Jika pengguna mengubah pilihan manual dan tidak lagi memiliki guide + gear,
+            // nonaktifkan status bundle agar diskon tidak terbawa keliru.
+            $hasGuide = (bool) session('selected_guide');
+            $hasGear = ! empty(session('selected_gears', []));
+            if (! $hasGuide || ! $hasGear) {
+                session(['is_bundle' => false]);
+            }
+        }
+
+        if ($request->input('redirect_to') === 'ringkasan') {
+            return redirect()->route('pesanan.ringkasan');
         }
 
         return redirect()->route('itinerary.show')->with('success', 'Add-ons diperbarui.');

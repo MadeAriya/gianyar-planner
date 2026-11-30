@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\GuideAvailability;
 use App\Models\Mitra;
 use App\Models\Notification;
 use App\Models\Pesanan;
 use App\Models\TourGuide;
 use App\Models\User;
 use App\Services\Payment\PaymentSettlementService;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -115,6 +118,16 @@ class AdminController extends Controller
         }
 
         $guide->save();
+
+        if (in_array($action, ['approve', 'reactivate'], true)) {
+            $period = CarbonPeriod::create(Carbon::today(), Carbon::today()->addDays(29));
+            foreach ($period as $date) {
+                GuideAvailability::firstOrCreate(
+                    ['guide_id' => $guide->id, 'tanggal' => $date->toDateString()],
+                    ['status' => 'tersedia']
+                );
+            }
+        }
 
         AuditLog::record($adminId, "guide_{$action}", 'TourGuide', $guide->id, [
             'guide_nama' => $guide->user->nama,

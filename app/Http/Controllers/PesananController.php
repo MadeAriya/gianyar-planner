@@ -141,65 +141,82 @@ class PesananController extends Controller
         $durasi = max(1, count($dates));
         $expiryHours = (int) config('midtrans.expiry_hours', 24);
 
+        $sessionItineraryId = session('itinerary_id');
+
         try {
             $pesanan = DB::transaction(function () use (
-                $user, $itinerary, $selectedGuideId, $selectedGears, $pricing,
+                $user, $itinerary, $sessionItineraryId, $selectedGuideId, $selectedGears, $pricing,
                 $dates, $startDate, $endDate, $durasi, $totalBayar, $expiryHours,
                 $metodePertemuan, $lokasiPenjemputan
             ) {
-                // 1. Simpan Header Itinerary ke Database
-                $itineraryModel = Itinerary::create([
-                    'user_id' => $user->id,
-                    'tgl_berangkat' => $startDate,
-                    'tgl_pulang' => $endDate,
-                    'durasi' => $durasi,
-                    'jumlah_orang' => (int) ($itinerary['jumlah_orang'] ?? 2),
-                    'kategori' => $itinerary['kategori'] ?? ['alam'],
-                    'tipe_traveler' => $itinerary['tipe_traveler'] ?? 'couple',
-                    'tingkat_fisik' => $itinerary['tingkat_fisik'] ?? 'sedang',
-                    'lokasi_awal_nama' => $itinerary['lokasi_awal_nama'] ?? null,
-                    'lokasi_awal_zona' => $itinerary['lokasi_awal_zona'] ?? null,
-                    'lokasi_awal_lat' => $itinerary['lokasi_awal_lat'] ?? null,
-                    'lokasi_awal_lng' => $itinerary['lokasi_awal_lng'] ?? null,
-                    'status' => 'terkunci',
-                    'seed' => $itinerary['seed'] ?? crc32(uniqid()),
-                    'seed_dasar' => $itinerary['seed_dasar'] ?? crc32(session()->getId()),
-                    'versi' => 1,
-                    'jumlah_edit' => 0,
-                ]);
+                // 1. Gunakan ulang itinerary draft milik user jika tersedia di sesi
+                // agar riwayat edit, exclusions, dan durasi override tetap terjaga.
+                $itineraryModel = null;
+                if ($sessionItineraryId) {
+                    $candidate = Itinerary::where('user_id', $user->id)
+                        ->lockForUpdate()
+                        ->find($sessionItineraryId);
 
-                // 2. Simpan Item Destinasi Itinerary
-                if (! empty($itinerary['jadwal']) && is_array($itinerary['jadwal'])) {
-                    foreach ($itinerary['jadwal'] as $day) {
-                        $hariKe = (int) ($day['hari_ke'] ?? 1);
-                        if (empty($day['items']) || ! is_array($day['items'])) {
-                            continue;
-                        }
+                    if ($candidate && ! $candidate->isLocked()) {
+                        $candidate->update(['status' => 'terkunci']);
+                        $itineraryModel = $candidate;
+                    }
+                }
 
-                        foreach ($day['items'] as $idx => $item) {
-                            $destinasiId = $item['destinasi_id'] ?? $item['destinasi']['id'] ?? $item['id'] ?? null;
-                            if (! Destinasi::where('id', $destinasiId)->exists()) {
-                                $destinasi = Destinasi::where('slug', $item['slug'] ?? $item['destinasi']['slug'] ?? '')->first();
-                                $destinasiId = $destinasi ? $destinasi->id : Destinasi::value('id');
+                if (! $itineraryModel) {
+                    $itineraryModel = Itinerary::create([
+                        'user_id' => $user->id,
+                        'tgl_berangkat' => $startDate,
+                        'tgl_pulang' => $endDate,
+                        'durasi' => $durasi,
+                        'jumlah_orang' => (int) ($itinerary['jumlah_orang'] ?? 2),
+                        'kategori' => $itinerary['kategori'] ?? ['alam'],
+                        'tipe_traveler' => $itinerary['tipe_traveler'] ?? 'couple',
+                        'tingkat_fisik' => $itinerary['tingkat_fisik'] ?? 'sedang',
+                        'lokasi_awal_nama' => $itinerary['lokasi_awal_nama'] ?? null,
+                        'lokasi_awal_zona' => $itinerary['lokasi_awal_zona'] ?? null,
+                        'lokasi_awal_lat' => $itinerary['lokasi_awal_lat'] ?? null,
+                        'lokasi_awal_lng' => $itinerary['lokasi_awal_lng'] ?? null,
+                        'status' => 'terkunci',
+                        'seed' => $itinerary['seed'] ?? crc32(uniqid()),
+                        'seed_dasar' => $itinerary['seed_dasar'] ?? crc32(session()->getId()),
+                        'versi' => 1,
+                        'jumlah_edit' => 0,
+                    ]);
+
+                    // 2. Simpan Item Destinasi Itinerary
+                    if (! empty($itinerary['jadwal']) && is_array($itinerary['jadwal'])) {
+                        foreach ($itinerary['jadwal'] as $day) {
+                            $hariKe = (int) ($day['hari_ke'] ?? 1);
+                            if (empty($day['items']) || ! is_array($day['items'])) {
+                                continue;
                             }
 
-                            ItineraryItem::create([
-                                'itinerary_id' => $itineraryModel->id,
-                                'destinasi_id' => $destinasiId,
-                                'hari_ke' => $hariKe,
-                                'urutan' => $idx + 1,
-                                'slot' => $item['slot'] ?? 'pagi',
-                                'slot_label' => $item['slot_label'] ?? ucfirst($item['slot'] ?? 'Pagi'),
-                                'jam_mulai' => $item['jam_mulai'] ?? '08:30',
-                                'jam_selesai' => $item['jam_selesai'] ?? '10:00',
-                                'durasi_menit' => (int) ($item['durasi_menit'] ?? 90),
-                                'jarak_dari_sebelumnya_km' => $item['jarak_dari_sebelumnya_km'] ?? null,
-                                'jarak_dari_titik_awal_km' => $item['jarak_dari_titik_awal_km'] ?? null,
-                                'waktu_tempuh_menit' => $item['waktu_tempuh_menit'] ?? null,
-                                'alasan' => $item['alasan'] ?? null,
-                                'is_locked' => false,
-                                'sumber' => 'generator',
-                            ]);
+                            foreach ($day['items'] as $idx => $item) {
+                                $destinasiId = $item['destinasi_id'] ?? $item['destinasi']['id'] ?? $item['id'] ?? null;
+                                if (! Destinasi::where('id', $destinasiId)->exists()) {
+                                    $destinasi = Destinasi::where('slug', $item['slug'] ?? $item['destinasi']['slug'] ?? '')->first();
+                                    $destinasiId = $destinasi ? $destinasi->id : Destinasi::value('id');
+                                }
+
+                                ItineraryItem::create([
+                                    'itinerary_id' => $itineraryModel->id,
+                                    'destinasi_id' => $destinasiId,
+                                    'hari_ke' => $hariKe,
+                                    'urutan' => $idx + 1,
+                                    'slot' => $item['slot'] ?? 'pagi',
+                                    'slot_label' => $item['slot_label'] ?? ucfirst($item['slot'] ?? 'Pagi'),
+                                    'jam_mulai' => $item['jam_mulai'] ?? '08:30',
+                                    'jam_selesai' => $item['jam_selesai'] ?? '10:00',
+                                    'durasi_menit' => (int) ($item['durasi_menit'] ?? 90),
+                                    'jarak_dari_sebelumnya_km' => $item['jarak_dari_sebelumnya_km'] ?? null,
+                                    'jarak_dari_titik_awal_km' => $item['jarak_dari_titik_awal_km'] ?? null,
+                                    'waktu_tempuh_menit' => $item['waktu_tempuh_menit'] ?? null,
+                                    'alasan' => $item['alasan'] ?? null,
+                                    'is_locked' => false,
+                                    'sumber' => 'generator',
+                                ]);
+                            }
                         }
                     }
                 }
@@ -352,7 +369,7 @@ class PesananController extends Controller
             return back()->withInput()->with('error', 'Terjadi kesalahan saat membuat pesanan. Silakan coba lagi.');
         }
 
-        session()->forget(['itinerary', 'preferensi', 'selected_guide', 'selected_gears', 'is_bundle']);
+        session()->forget(['itinerary', 'itinerary_id', 'preferensi', 'selected_guide', 'selected_gears', 'is_bundle']);
 
         return redirect()
             ->route('pesanan.bayar', $pesanan)

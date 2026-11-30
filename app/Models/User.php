@@ -38,11 +38,10 @@ class User extends Authenticatable
     {
         return Attribute::make(
             get: fn (?string $value) => $value ?? $this->attributes['name'] ?? null,
-            set: function (?string $value) {
-                $this->attributes['name'] = $value;
-
-                return $value;
-            }
+            set: fn (?string $value): array => [
+                'nama' => $value,
+                'name' => $value,
+            ],
         );
     }
 

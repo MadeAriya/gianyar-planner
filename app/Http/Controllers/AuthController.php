@@ -126,6 +126,7 @@ class AuthController extends Controller
         $statusAkun = ($role === 'user') ? 'active' : 'pending';
 
         $user = User::create([
+            'name' => $validated['nama'],
             'nama' => $validated['nama'],
             'email' => $validated['email'],
             'no_hp' => $validated['no_hp'],

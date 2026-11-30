@@ -356,6 +356,7 @@
 
         <form method="POST" action="{{ route('itinerary.addons') }}" id="addons-form">
             @csrf
+            <input type="hidden" name="redirect_to" id="addons-redirect-to" value="">
 
             {{-- Tour Guide --}}
             <div class="mb-8">
@@ -449,7 +450,7 @@
                                                 <span class="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[9px] font-bold rounded">Disarankan</span>
                                             @endif
                                         </div>
-                                        <p class="text-[11px] text-muted mt-0.5" data-gear-harga="{{ $gearId }}" data-harga="{{ $gearHarga }}">
+                                        <p class="text-[11px] text-muted mt-0.5" data-gear-harga="{{ $gearId }}" data-harga="{{ $gearHarga }}" data-gear-tipe="{{ $gearTipe }}">
                                             Rp {{ number_format($gearHarga, 0, ',', '.') }} {{ $gearTipe === 'sewa' ? '/ hari' : '/ unit' }}
                                         </p>
                                         @if($alasan)
@@ -503,10 +504,10 @@
                     Simpan Itinerary
                 </button>
             </form>
-            <a href="{{ route('pesanan.ringkasan') }}"
-                class="flex-1 sm:flex-initial h-12 px-8 bg-forest hover:bg-forest-dark text-white rounded text-sm font-inter font-medium inline-flex items-center justify-center transition-colors">
+            <button type="button" id="btn-proceed-checkout"
+                class="flex-1 sm:flex-initial h-12 px-8 bg-forest hover:bg-forest-dark text-white rounded text-sm font-inter font-medium inline-flex items-center justify-center transition-colors cursor-pointer">
                 Lanjut ke Pembayaran →
-            </a>
+            </button>
         </div>
     </div>
 </div>
@@ -858,6 +859,18 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
     });
 
+    // Sinkronkan pilihan guide & gear sebelum lanjut ke ringkasan pesanan.
+    document.getElementById('btn-proceed-checkout')?.addEventListener('click', () => {
+        const addonsForm = document.getElementById('addons-form');
+        const redirectInput = document.getElementById('addons-redirect-to');
+        if (addonsForm && redirectInput) {
+            redirectInput.value = 'ringkasan';
+            addonsForm.submit();
+            return;
+        }
+        window.location.href = @json(route('pesanan.ringkasan'));
+    });
+
     // ==========================================
     // 1. PIN / LOCK TOGGLE
     // ==========================================
@@ -1003,27 +1016,32 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         let html = '';
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
         res.candidates.forEach(cand => {
             const dest = cand.destinasi;
             const price = dest.harga_tiket > 0 ? 'Rp ' + Number(dest.harga_tiket).toLocaleString('id-ID') : 'Gratis';
-            const dist = cand.jarak_dari_prev_km ? `±${cand.jarak_dari_prev_km} km` : 'Dekat';
+            const dist = cand.jarak_km !== null && cand.jarak_km !== undefined ? `±${cand.jarak_km} km` : 'Dekat';
+            const kategoriLabel = dest.kategori_utama || dest.kategori || 'Wisata';
+            const alasan = cand.alasan || cand.alasan_rekomendasi || '';
+            const dampak = cand.dampak || '';
 
             html += `
             <div class="p-4 rounded-xl border border-line hover:border-forest hover:bg-sand/20 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div class="flex items-start gap-3.5 flex-1">
-                    <img src="${dest.foto || 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=400&q=80'}"
-                         alt="${dest.nama}" class="w-16 h-16 rounded-lg object-cover flex-shrink-0 mt-0.5">
+                    <img src="${esc(dest.foto || 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=400&q=80')}"
+                         alt="${esc(dest.nama)}" class="w-16 h-16 rounded-lg object-cover flex-shrink-0 mt-0.5">
                     <div>
                         <div class="flex items-center gap-2 flex-wrap">
-                            <h4 class="font-playfair text-lg font-bold text-text">${dest.nama}</h4>
-                            <span class="px-2 py-0.5 text-[10px] rounded bg-sand text-muted font-medium">${dest.kategori || 'Wisata'}</span>
+                            <h4 class="font-playfair text-lg font-bold text-text">${esc(dest.nama)}</h4>
+                            <span class="px-2 py-0.5 text-[10px] rounded bg-sand text-muted font-medium uppercase">${esc(kategoriLabel)}</span>
                             <span class="text-xs text-muted">· ${price}</span>
                         </div>
-                        <p class="text-xs text-muted mt-1 flex items-center gap-2">
-                            <span>📍 ${dest.kecamatan || 'Gianyar'} (${dist})</span>
-                            <span>⏰ ${dest.jam_buka || '08:00'} - ${dest.jam_tutup || '18:00'}</span>
+                        <p class="text-xs text-muted mt-1 flex items-center gap-2 flex-wrap">
+                            <span>📍 ${esc(dest.kecamatan || 'Gianyar')} (${dist})</span>
+                            <span>⏰ ${esc(dest.jam_buka || '08:00')} - ${esc(dest.jam_tutup || '18:00')}</span>
                         </p>
-                        ${cand.alasan_rekomendasi ? `<p class="text-[11px] text-forest font-medium mt-1 leading-snug">💡 ${cand.alasan_rekomendasi}</p>` : ''}
+                        ${alasan ? `<p class="text-[11px] text-forest font-medium mt-1 leading-snug">💡 ${esc(alasan)}</p>` : ''}
+                        ${dampak ? `<p class="text-[10px] text-muted mt-0.5">${esc(dampak)}</p>` : ''}
                     </div>
                 </div>
                 <button type="button" data-select-candidate="${dest.id}"
