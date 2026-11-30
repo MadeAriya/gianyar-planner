@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment;
 
+use App\Models\Destinasi;
 use App\Models\TourGuide;
 use App\Models\TravelGear;
 
@@ -19,6 +20,8 @@ class PesananPricingService
      *     gear_details: array<int, array<string, mixed>>,
      *     gear_cost: int,
      *     deposit_cost: int,
+     *     tiket_details: array<int, array<string, mixed>>,
+     *     tiket_cost: int,
      *     discount: int,
      *     total: int
      * }
@@ -90,9 +93,14 @@ class PesananPricingService
                     'subtotal' => $subtotal,
                     'deposit_total' => $itemDeposit,
                     'mitra_nama' => $gearModel->mitra?->nama_usaha ?? 'Mitra Gianyar',
+                    'mitra_alamat' => $gearModel->mitra?->alamat,
+                    'mitra_kecamatan' => $gearModel->mitra?->kecamatan,
                 ];
             }
         }
+
+        $tiketDetails = $this->calculateTickets($itinerary);
+        $tiketCost = (int) array_sum(array_column($tiketDetails, 'subtotal'));
 
         $subtotal = $guideCost + $gearCost;
 
@@ -106,8 +114,70 @@ class PesananPricingService
             'gear_details' => $gearDetails,
             'gear_cost' => $gearCost,
             'deposit_cost' => $depositCost,
+            'tiket_details' => $tiketDetails,
+            'tiket_cost' => $tiketCost,
             'discount' => $discount,
-            'total' => max(0, $subtotal + $depositCost - $discount),
+            'total' => max(0, $subtotal + $depositCost + $tiketCost - $discount),
         ];
+    }
+
+    /**
+     * Hitung estimasi tiket per destinasi unik pada itinerary.
+     * Harga master selalu dibaca ulang dari database.
+     *
+     * @param  array<string, mixed>  $itinerary
+     * @return array<int, array<string, mixed>>
+     */
+    protected function calculateTickets(array $itinerary): array
+    {
+        $jumlahOrang = max(1, (int) ($itinerary['jumlah_orang'] ?? 1));
+        $kunjungan = [];
+
+        foreach ((array) ($itinerary['jadwal'] ?? []) as $day) {
+            foreach ((array) ($day['items'] ?? []) as $item) {
+                $destinasiId = (int) ($item['destinasi_id'] ?? $item['destinasi']['id'] ?? $item['id'] ?? 0);
+
+                if ($destinasiId <= 0 || isset($kunjungan[$destinasiId])) {
+                    continue;
+                }
+
+                $kunjungan[$destinasiId] = [
+                    'hari_ke' => (int) ($day['hari_ke'] ?? 1),
+                    'tanggal' => $day['tanggal'] ?? null,
+                    'jam_mulai' => $item['jam_mulai'] ?? null,
+                ];
+            }
+        }
+
+        if ($kunjungan === []) {
+            return [];
+        }
+
+        $destinasi = Destinasi::whereIn('id', array_keys($kunjungan))->get()->keyBy('id');
+        $rows = [];
+
+        foreach ($kunjungan as $destinasiId => $meta) {
+            $dest = $destinasi->get($destinasiId);
+
+            if (! $dest) {
+                continue;
+            }
+
+            $hargaSatuan = (int) $dest->harga_tiket;
+
+            $rows[] = [
+                'destinasi_id' => $dest->id,
+                'nama_destinasi' => $dest->nama,
+                'hari_ke' => $meta['hari_ke'],
+                'tanggal' => $meta['tanggal'],
+                'jam_mulai' => $meta['jam_mulai'],
+                'harga_satuan' => $hargaSatuan,
+                'jumlah_orang' => $jumlahOrang,
+                'subtotal' => $hargaSatuan * $jumlahOrang,
+                'gratis' => $hargaSatuan === 0,
+            ];
+        }
+
+        return $rows;
     }
 }

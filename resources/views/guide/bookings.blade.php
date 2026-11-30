@@ -89,6 +89,34 @@
                         </div>
                     @endif
                 </div>
+
+                @php $plan = $b->pesanan->meetingPlan(); @endphp
+                <div class="mt-4 pt-4 border-t border-line">
+                    <p class="font-inter font-semibold text-text text-[11px] uppercase tracking-wider mb-1">Rencana Pertemuan</p>
+                    <p class="text-xs text-text leading-relaxed">{{ $plan['headline'] }}</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2 text-xs">
+                        <div>
+                            <span class="text-muted">{{ $plan['pickup'] ? 'Lokasi Penjemputan' : 'Titik Kumpul' }}</span>
+                            <p class="font-semibold text-text mt-0.5">{{ $plan['pickup'] ?: ($plan['meeting_point'] ?? '-') }}</p>
+                        </div>
+                        <div>
+                            <span class="text-muted">Destinasi Pertama</span>
+                            <p class="font-semibold text-text mt-0.5">{{ $plan['first_destination'] ?: '-' }}</p>
+                        </div>
+                    </div>
+
+                    @if(!empty($plan['stops']))
+                        <div class="mt-3 p-2.5 rounded bg-sand/40 border border-line/60">
+                            <p class="text-[11px] font-semibold text-text">Singgah ke penyedia perlengkapan:</p>
+                            <ul class="text-[11px] text-muted mt-1 list-disc list-inside">
+                                @foreach($plan['stops'] as $stop)
+                                    <li>{{ $stop['nama_usaha'] }} — {{ $stop['alamat'] }}@if(!empty($stop['kecamatan'])) · {{ $stop['kecamatan'] }}@endif</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                </div>
             </x-card>
         @empty
             <x-card class="p-8 text-center text-muted">

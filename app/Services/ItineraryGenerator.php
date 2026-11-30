@@ -25,11 +25,12 @@ class ItineraryGenerator
     /**
      * Generate itinerary dinamis, variatif, dan terstruktur berdasarkan preferensi wisatawan.
      *
-     * @param  array{tgl_berangkat: string, tgl_pulang: string, durasi: int, jumlah_orang: int, kategori: string[], tipe_traveler?: string, tingkat_fisik?: string}  $preferensi
+     * @param  array{tgl_berangkat: string, tgl_pulang: string, durasi: int, jumlah_orang: int, kategori: string[], tipe_traveler?: string, tingkat_fisik?: string, lokasi_awal_nama?: string|null, lokasi_awal_zona?: string|null, lokasi_awal_lat?: float|string|null, lokasi_awal_lng?: float|string|null, seed_dasar?: int|null}  $preferensi
      * @param  int|null  $seed  Seed angka acak untuk reproducibility (opsional)
-     * @return array{tgl_berangkat: string, tgl_pulang: string, durasi: int, jumlah_orang: int, kategori: string[], status: string, tipe_traveler: string, tingkat_fisik: string, seed: int, jadwal: array}
+     * @param  array<int, int>  $excludeDestinasiIds  Destinasi yang tidak boleh dipilih (blacklist)
+     * @return array{tgl_berangkat: string, tgl_pulang: string, durasi: int, jumlah_orang: int, kategori: string[], status: string, tipe_traveler: string, tingkat_fisik: string, seed: int, seed_dasar: int, versi: int, jumlah_edit: int, lokasi_awal_nama: string|null, lokasi_awal_zona: string|null, lokasi_awal_lat: float|null, lokasi_awal_lng: float|null, jadwal: array}
      */
-    public function generate(array $preferensi, ?int $seed = null): array
+    public function generate(array $preferensi, ?int $seed = null, array $excludeDestinasiIds = []): array
     {
         $currentSeed = $seed ?? mt_rand(100000, 999999);
         mt_srand($currentSeed);
@@ -37,6 +38,7 @@ class ItineraryGenerator
         $durasi = max(1, min(7, (int) ($preferensi['durasi'] ?? 1)));
         $tipeTraveler = $preferensi['tipe_traveler'] ?? 'couple';
         $tingkatFisik = $preferensi['tingkat_fisik'] ?? 'sedang';
+        $lokasiAwal = $this->extractLokasiAwal($preferensi);
 
         // Baca destinasi dari model Database Destinasi (fallback ke DummyData jika DB kosong)
         try {
@@ -45,6 +47,16 @@ class ItineraryGenerator
         } catch (\Throwable $e) {
             $allDestinasi = DummyData::destinasi();
         }
+
+        // Hormati daftar itinerary_exclusions saat generate/regenerate.
+        if ($excludeDestinasiIds !== []) {
+            $excluded = array_map('intval', $excludeDestinasiIds);
+            $allDestinasi = array_values(array_filter(
+                $allDestinasi,
+                fn (array $destinasi): bool => ! in_array((int) ($destinasi['id'] ?? 0), $excluded, true),
+            ));
+        }
+
         $selectedSubkats = $this->normalisasiSubkategori($preferensi['kategori'] ?? []);
 
         // 1. Scoring awal tiap destinasi berdasarkan kecocokan preferensi dasar
@@ -67,7 +79,7 @@ class ItineraryGenerator
             $dayItems = [];
             $previousDest = null;
             $subkatsHariIni = [];
-            $zonaHariIni = null;
+            $zonaHariIni = $this->pilihZonaAnchor($scoredPool, $usedIds);
 
             for ($slotIdx = 0; $slotIdx < 3; $slotIdx++) {
                 $slotMeta = $this->slotWaktu[$slotIdx];
@@ -90,18 +102,26 @@ class ItineraryGenerator
                         $skor += (float) config('gianyar.itinerary.bobot.waktu', 20);
                     }
 
-                    // B. Geoclustering: Kedekatan dengan lokasi sebelumnya atau zona hari ini
-                    if ($previousDest !== null) {
+                    // B. Geoclustering: Kedekatan dengan lokasi sebelumnya, titik awal, atau zona hari ini
+                    $jarakAcuan = $previousDest ?? $lokasiAwal;
+                    if ($jarakAcuan !== null && isset($d['lat'], $d['lng'])) {
                         $jarakKm = $this->haversineKm(
-                            (float) $previousDest['lat'],
-                            (float) $previousDest['lng'],
+                            (float) $jarakAcuan['lat'],
+                            (float) $jarakAcuan['lng'],
                             (float) $d['lat'],
                             (float) $d['lng']
                         );
-                        // Semakin dekat, semakin tinggi nilainya (radius optimal < 15km)
-                        $kedekatanBonus = max(0, 20 - ($jarakKm * 1.2));
-                        $skor += $kedekatanBonus;
-                    } elseif ($zonaHariIni !== null && isset($d['zona']) && $d['zona'] === $zonaHariIni) {
+
+                        $bobotJarak = $previousDest !== null
+                            ? (float) config('gianyar.itinerary.bobot.jarak_antar', 20)
+                            : (float) config('gianyar.itinerary.bobot.jarak_awal', 25);
+
+                        // Semakin dekat, semakin tinggi nilainya. Destinasi jauh tetap
+                        // mungkin terpilih lewat weighted random, hanya peluangnya lebih kecil.
+                        $skor += max(0, $bobotJarak - ($jarakKm * (float) config('gianyar.itinerary.jarak_decay', 1.2)));
+                    }
+
+                    if ($slotIdx > 0 && $zonaHariIni !== null && isset($d['zona']) && $d['zona'] === $zonaHariIni) {
                         $skor += (float) config('gianyar.itinerary.bobot.zona', 15);
                     }
 
@@ -133,10 +153,15 @@ class ItineraryGenerator
                     }
                 }
 
+                // Seluruh destinasi sudah dikecualikan atau terpakai.
+                if (empty($kandidatSlot)) {
+                    break;
+                }
+
                 // Weighted Random Selection over Top-K
                 usort($kandidatSlot, fn ($a, $b) => $b['skor'] <=> $a['skor']);
 
-                $topK = (int) config('gianyar.itinerary.top_k', 4);
+                $topK = (int) config('gianyar.itinerary.top_k', 5);
                 $tier = array_slice($kandidatSlot, 0, min($topK, count($kandidatSlot)));
                 $terpilih = $this->pilihWeightedRandom($tier);
 
@@ -151,18 +176,25 @@ class ItineraryGenerator
                     $subkatsHariIni[] = $sk;
                 }
 
-                // Hitung estimasi waktu tempuh dari destinasi sebelumnya
+                // Hitung estimasi jarak & waktu tempuh dari titik awal / destinasi sebelumnya
                 $jarakKm = null;
                 $waktuTempuhMenit = null;
-                if ($previousDest !== null) {
+                $jarakDariTitikAwal = null;
+                $acuanJarak = $previousDest ?? $lokasiAwal;
+                if ($acuanJarak !== null && isset($selectedDest['lat'], $selectedDest['lng'])) {
                     $jarakKm = round($this->haversineKm(
-                        (float) $previousDest['lat'],
-                        (float) $previousDest['lng'],
+                        (float) $acuanJarak['lat'],
+                        (float) $acuanJarak['lng'],
                         (float) $selectedDest['lat'],
                         (float) $selectedDest['lng']
                     ), 1);
+
                     $speed = (float) config('gianyar.itinerary.kecepatan_rata_rata_kmh', 30);
                     $waktuTempuhMenit = max(10, (int) round(($jarakKm / $speed) * 60));
+
+                    if ($previousDest === null) {
+                        $jarakDariTitikAwal = $jarakKm;
+                    }
                 }
 
                 // Kalkulasi jam mulai & selesai yang realistis
@@ -183,7 +215,8 @@ class ItineraryGenerator
                     'jam_mulai' => $jamMulaiFormatted,
                     'jam_selesai' => $jamSelesaiFormatted,
                     'durasi_menit' => $durasiKunjungan,
-                    'jarak_dari_sebelumnya_km' => $jarakKm,
+                    'jarak_dari_sebelumnya_km' => $previousDest !== null ? $jarakKm : null,
+                    'jarak_dari_titik_awal_km' => $jarakDariTitikAwal,
                     'waktu_tempuh_menit' => $waktuTempuhMenit,
                     'alasan' => $alasan,
                     'subkategori' => $selectedDest['subkategori'] ?? [$selectedDest['kategori'] ?? ''],
@@ -212,10 +245,73 @@ class ItineraryGenerator
             'tingkat_fisik' => $tingkatFisik,
             'status' => 'draft',
             'seed' => $currentSeed,
-            'seed_dasar' => $currentSeed,
+            'seed_dasar' => (int) ($preferensi['seed_dasar'] ?? $currentSeed),
             'versi' => 1,
             'jumlah_edit' => 0,
+            'lokasi_awal_nama' => $lokasiAwal['nama'] ?? null,
+            'lokasi_awal_zona' => $lokasiAwal['zona'] ?? null,
+            'lokasi_awal_lat' => $lokasiAwal['lat'] ?? null,
+            'lokasi_awal_lng' => $lokasiAwal['lng'] ?? null,
             'jadwal' => $jadwal,
+        ];
+    }
+
+    /**
+     * Pilih satu zona anchor per hari secara weighted random dari Top-K skor dasar.
+     * Anchor mencegah rute hari itu berpindah-pindah zona terlalu jauh, tanpa
+     * membuat urutan destinasi menjadi baku.
+     *
+     * @param  array<int, array{destinasi: array<string, mixed>, base_score: float, is_primary: bool}>  $scoredPool
+     * @param  array<int, int>  $usedIds
+     */
+    protected function pilihZonaAnchor(array $scoredPool, array $usedIds): ?string
+    {
+        $kandidat = [];
+
+        foreach ($scoredPool as $item) {
+            $destinasi = $item['destinasi'];
+
+            if (in_array($destinasi['id'] ?? null, $usedIds, true) || empty($destinasi['zona'])) {
+                continue;
+            }
+
+            $kandidat[] = [
+                'destinasi' => $destinasi,
+                'skor' => max(1.0, $item['base_score']),
+                'is_primary' => $item['is_primary'],
+            ];
+        }
+
+        if ($kandidat === []) {
+            return null;
+        }
+
+        usort($kandidat, fn (array $a, array $b): int => $b['skor'] <=> $a['skor']);
+
+        $topK = max(1, (int) config('gianyar.itinerary.top_k', 5));
+        $anchor = $this->pilihWeightedRandom(array_slice($kandidat, 0, min($topK, count($kandidat))));
+
+        return $anchor['destinasi']['zona'] ?? null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $preferensi
+     * @return array{nama: string|null, zona: string|null, lat: float|null, lng: float|null}|null
+     */
+    protected function extractLokasiAwal(array $preferensi): ?array
+    {
+        $lat = $preferensi['lokasi_awal_lat'] ?? null;
+        $lng = $preferensi['lokasi_awal_lng'] ?? null;
+
+        if (! is_numeric($lat) || ! is_numeric($lng)) {
+            return null;
+        }
+
+        return [
+            'nama' => $preferensi['lokasi_awal_nama'] ?? null,
+            'zona' => $preferensi['lokasi_awal_zona'] ?? null,
+            'lat' => (float) $lat,
+            'lng' => (float) $lng,
         ];
     }
 }

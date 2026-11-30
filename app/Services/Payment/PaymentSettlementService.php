@@ -3,9 +3,12 @@
 namespace App\Services\Payment;
 
 use App\Models\AuditLog;
+use App\Models\GearReservation;
 use App\Models\GuideAvailability;
 use App\Models\Notification;
 use App\Models\Pesanan;
+use App\Models\PesananGuide;
+use App\Models\PesananItem;
 use Illuminate\Support\Str;
 
 class PaymentSettlementService
@@ -18,7 +21,8 @@ class PaymentSettlementService
      */
     public function settle(Pesanan $pesanan, string $source, array $context = []): void
     {
-        if ($pesanan->status_pembayaran === 'lunas') {
+        // Status final tidak boleh ditimpa oleh notifikasi yang terlambat.
+        if (in_array($pesanan->status_pembayaran, ['lunas', 'refund'], true)) {
             return;
         }
 
@@ -31,21 +35,34 @@ class PaymentSettlementService
 
         $pesanan->itinerary?->update(['status' => 'terkunci']);
 
-        if ($pesanan->pesananGuide) {
-            $pesanan->pesananGuide->update(['status' => 'terkonfirmasi']);
+        foreach (PesananGuide::where('pesanan_id', $pesanan->id)->lockForUpdate()->get() as $pesananGuide) {
+            $pesananGuide->update(['status' => 'terkonfirmasi']);
 
-            GuideAvailability::query()
-                ->where('guide_id', $pesanan->pesananGuide->guide_id)
+            $availabilities = GuideAvailability::query()
+                ->where('guide_id', $pesananGuide->guide_id)
                 ->whereIn('booking_ref', [
                     'PESANAN-'.$pesanan->id,
                     (string) $pesanan->id,
                 ])
-                ->update(['status' => 'terpesan']);
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($availabilities as $availability) {
+                $availability->update(['status' => 'terpesan']);
+            }
         }
 
-        foreach ($pesanan->items as $item) {
+        foreach (PesananItem::where('pesanan_id', $pesanan->id)->lockForUpdate()->get() as $item) {
             $item->update(['status' => 'dikonfirmasi_mitra']);
-            $item->reservation?->update(['status' => 'dikonfirmasi']);
+
+            $reservations = GearReservation::query()
+                ->where('pesanan_item_id', $item->id)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($reservations as $reservation) {
+                $reservation->update(['status' => 'dikonfirmasi']);
+            }
         }
 
         Notification::create([
@@ -128,21 +145,34 @@ class PaymentSettlementService
 
     private function releaseSlots(Pesanan $pesanan): void
     {
-        if ($pesanan->pesananGuide) {
-            $pesanan->pesananGuide->update(['status' => 'dibatalkan']);
+        foreach (PesananGuide::where('pesanan_id', $pesanan->id)->lockForUpdate()->get() as $pesananGuide) {
+            $pesananGuide->update(['status' => 'dibatalkan']);
 
-            GuideAvailability::query()
-                ->where('guide_id', $pesanan->pesananGuide->guide_id)
+            $availabilities = GuideAvailability::query()
+                ->where('guide_id', $pesananGuide->guide_id)
                 ->whereIn('booking_ref', [
                     'PESANAN-'.$pesanan->id,
                     (string) $pesanan->id,
                 ])
-                ->update(['status' => 'tersedia', 'booking_ref' => null]);
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($availabilities as $availability) {
+                $availability->update(['status' => 'tersedia', 'booking_ref' => null]);
+            }
         }
 
-        foreach ($pesanan->items as $item) {
+        foreach (PesananItem::where('pesanan_id', $pesanan->id)->lockForUpdate()->get() as $item) {
             $item->update(['status' => 'dibatalkan']);
-            $item->reservation?->update(['status' => 'dibatalkan']);
+
+            $reservations = GearReservation::query()
+                ->where('pesanan_item_id', $item->id)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($reservations as $reservation) {
+                $reservation->update(['status' => 'dibatalkan']);
+            }
         }
     }
 

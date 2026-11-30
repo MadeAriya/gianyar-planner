@@ -44,14 +44,14 @@ class GuideDashboardController extends Controller
                 ->count(),
         ];
 
-        $pendingBookings = PesananGuide::with('pesanan.user')
+        $pendingBookings = PesananGuide::with(['pesanan.user', 'pesanan.itinerary.items.destinasi', 'pesanan.items.mitra'])
             ->where('guide_id', $guide->id)
             ->where('status', 'menunggu_konfirmasi_guide')
             ->latest()
             ->take(5)
             ->get();
 
-        $upcomingSchedules = PesananGuide::with('pesanan.user')
+        $upcomingSchedules = PesananGuide::with(['pesanan.user', 'pesanan.itinerary.items.destinasi', 'pesanan.items.mitra'])
             ->where('guide_id', $guide->id)
             ->where('status', 'terkonfirmasi')
             ->where('tanggal_mulai', '>=', now()->toDateString())
@@ -139,7 +139,7 @@ class GuideDashboardController extends Controller
         $guide = $this->getGuide();
         $status = $request->query('status', 'all');
 
-        $query = PesananGuide::with('pesanan.user')
+        $query = PesananGuide::with(['pesanan.user', 'pesanan.itinerary.items.destinasi', 'pesanan.items.mitra'])
             ->where('guide_id', $guide->id)
             ->latest();
 

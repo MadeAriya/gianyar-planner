@@ -21,6 +21,7 @@ class ItineraryItem extends Model
             'durasi_menit' => 'integer',
             'durasi_override_menit' => 'integer',
             'jarak_dari_sebelumnya_km' => 'float',
+            'jarak_dari_titik_awal_km' => 'float',
             'waktu_tempuh_menit' => 'integer',
             'is_locked' => 'boolean',
         ];

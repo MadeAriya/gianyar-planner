@@ -46,14 +46,19 @@ Route::middleware(['auth.check', 'role:user', 'active.account'])->group(function
     Route::post('/preferensi', [PreferensiController::class, 'store'])->name('preferensi.store');
 
     Route::get('/itinerary', [ItineraryController::class, 'show'])->name('itinerary.show');
+    Route::get('/itinerary/koleksi', [ItineraryController::class, 'bookmarks'])->name('itinerary.bookmarks');
+    Route::get('/itinerary/koleksi/{itinerary}', [ItineraryController::class, 'open'])->name('itinerary.open');
     Route::post('/itinerary/regenerate', [ItineraryController::class, 'regenerate'])->name('itinerary.regenerate');
     Route::post('/itinerary/simpan', [ItineraryController::class, 'save'])->name('itinerary.save');
     Route::post('/itinerary/addons', [ItineraryController::class, 'saveAddons'])->name('itinerary.addons');
 
     Route::get('/pesanan/ringkasan', [PesananController::class, 'ringkasan'])->name('pesanan.ringkasan');
+    Route::get('/pesanan/selesai', [MidtransController::class, 'finish'])->name('pesanan.finish');
     Route::post('/pesanan', [PesananController::class, 'store'])->name('pesanan.store');
     Route::get('/pesanan/{pesanan}/bayar', [PesananController::class, 'bayar'])->name('pesanan.bayar');
     Route::post('/pesanan/{pesanan}/snap', [MidtransController::class, 'createSnap'])->name('pesanan.snap');
+    Route::post('/pesanan/{pesanan}/sync', [PesananController::class, 'syncPayment'])->name('pesanan.sync');
+    Route::get('/pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
     Route::get('/pesanan', [PesananController::class, 'index'])->name('pesanan.index');
 
     // Itinerary Edit RESTful Endpoints (Smart Swap, Lock, Reorder, Undo, Redo, Blacklist)
@@ -119,6 +124,7 @@ Route::middleware(['auth.check', 'role:super_admin'])->prefix('admin')->name('ad
     // Verifikasi Pembayaran
     Route::get('/pembayaran', [AdminController::class, 'pembayaran'])->name('pembayaran.index');
     Route::post('/pembayaran/{id}/verify', [AdminController::class, 'verifikasiPembayaran'])->name('pembayaran.verify');
+    Route::get('/pesanan/{pesanan}', [AdminController::class, 'pesananDetail'])->name('pesanan.show');
 
     // Audit Trail
     Route::get('/audit-logs', [AdminController::class, 'auditLogs'])->name('audit.index');

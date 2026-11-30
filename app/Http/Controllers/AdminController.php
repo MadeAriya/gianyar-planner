@@ -243,7 +243,7 @@ class AdminController extends Controller
     {
         $status = $request->query('status', 'all');
 
-        $query = Pesanan::with(['user', 'pesananGuide.guide.user', 'items.gear'])->latest('tgl_pesan');
+        $query = Pesanan::with(['user', 'pesananGuide.guide.user', 'items.gear', 'items.mitra', 'itinerary'])->latest('tgl_pesan');
         if ($status !== 'all') {
             $query->where('status_pembayaran', $status);
         }
@@ -251,6 +251,20 @@ class AdminController extends Controller
         $pesanans = $query->paginate(15);
 
         return view('admin.pembayaran.index', compact('pesanans', 'status'));
+    }
+
+    public function pesananDetail(Pesanan $pesanan): View
+    {
+        $pesanan->load([
+            'user',
+            'itinerary.items.destinasi',
+            'pesananGuide.guide.user',
+            'items.gear',
+            'items.mitra',
+            'midtransOrders',
+        ]);
+
+        return view('admin.pesanan.show', compact('pesanan'));
     }
 
     /**

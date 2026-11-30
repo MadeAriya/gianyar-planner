@@ -42,13 +42,29 @@
                     <span class="inline-block px-3 py-1 rounded-full text-xs font-medium {{ $color }}">{{ $label }}</span>
                 </div>
                 <div class="mt-4 flex items-center justify-between gap-4">
-                    <p class="font-inter font-bold text-text">Rp {{ number_format($p['total_bayar'], 0, ',', '.') }}</p>
+                    <div>
+                        <p class="font-inter font-bold text-text">Rp {{ number_format($p['total_bayar'], 0, ',', '.') }}</p>
+                        @if(!empty($p['total_tiket']))
+                            <p class="text-[11px] text-muted mt-0.5">Termasuk tiket Rp {{ number_format($p['total_tiket'], 0, ',', '.') }}</p>
+                        @endif
+                    </div>
 
-                    <div class="text-right">
+                    <div class="flex items-center gap-3">
                         @if($p['status_pesanan'] === 'lunas' && !empty($p['kode_tiket']))
-                            <p class="text-xs text-muted">Kode Tiket</p>
-                            <p class="font-mono font-bold text-forest text-lg">{{ $p['kode_tiket'] }}</p>
-                        @elseif(in_array($p['status_pesanan'], ['belum_bayar', 'menunggu_pembayaran'], true))
+                            <div class="text-right">
+                                <p class="text-xs text-muted">Kode Tiket</p>
+                                <p class="font-mono font-bold text-forest text-lg">{{ $p['kode_tiket'] }}</p>
+                            </div>
+                        @endif
+
+                        @if(isset($p['status_pesanan_raw']))
+                            <a href="{{ route('pesanan.show', $p['id']) }}"
+                               class="inline-block px-4 py-2 border border-line text-text rounded text-xs font-semibold hover:border-forest">
+                                Lihat Detail
+                            </a>
+                        @endif
+
+                        @if(in_array($p['status_pesanan'], ['belum_bayar', 'menunggu_pembayaran'], true))
                             <a href="{{ route('pesanan.bayar', $p['id']) }}"
                                class="inline-block px-4 py-2 bg-forest text-white rounded text-xs font-semibold hover:bg-forest-dark">
                                 Bayar Sekarang →

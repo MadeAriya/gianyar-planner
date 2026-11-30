@@ -27,9 +27,10 @@ class ItineraryEditService
      * @param  array<int, array<string, mixed>>  $items  Daftar item kunjungan
      * @param  array<string, mixed>  $config  Konfigurasi jadwal
      * @param  string  $jamMulaiHari  Jam keberangkatan harian (default 08:00)
+     * @param  array<string, mixed>|null  $lokasiAwal  Titik awal (lat/lng) untuk jarak ke destinasi pertama tiap hari
      * @return array<int, array<string, mixed>> Items yang telah dihitung ulang
      */
-    public function recalculateSchedule(array $items, array $config = [], string $jamMulaiHari = '08:00'): array
+    public function recalculateSchedule(array $items, array $config = [], string $jamMulaiHari = '08:00', ?array $lokasiAwal = null): array
     {
         if (empty($items)) {
             return [];
@@ -64,9 +65,22 @@ class ItineraryEditService
                 }
 
                 $jarakKm = null;
+                $jarakDariAwal = null;
                 $waktuTempuhMenit = 0;
 
-                if ($previousDest !== null && $dest !== null) {
+                $titikAwalLat = $lokasiAwal['lat'] ?? null;
+                $titikAwalLng = $lokasiAwal['lng'] ?? null;
+
+                // Item pertama tiap hari diukur dari hotel/titik awal wisatawan.
+                if ($idx === 0 && $dest !== null && is_numeric($titikAwalLat) && is_numeric($titikAwalLng)) {
+                    $jarakDariAwal = round($this->haversineKm(
+                        (float) $titikAwalLat,
+                        (float) $titikAwalLng,
+                        (float) $dest['lat'],
+                        (float) $dest['lng']
+                    ), 1);
+                    $waktuTempuhMenit = max(10, (int) round(($jarakDariAwal / $speed) * 60));
+                } elseif ($previousDest !== null && $dest !== null) {
                     $jarakKm = round($this->haversineKm(
                         (float) $previousDest['lat'],
                         (float) $previousDest['lng'],
@@ -113,6 +127,7 @@ class ItineraryEditService
                     'jam_selesai' => $departureTime->format('H:i'),
                     'durasi_menit' => $durasiEfektif,
                     'jarak_dari_sebelumnya_km' => $jarakKm,
+                    'jarak_dari_titik_awal_km' => $jarakDariAwal,
                     'waktu_tempuh_menit' => $waktuTempuhMenit,
                     'alasan' => $it['alasan'] ?? $alasan,
                     'destinasi' => $dest,
@@ -638,7 +653,9 @@ class ItineraryEditService
         $this->ensureCanEdit($itinerary, $clientVersion);
 
         return DB::transaction(function () use ($itinerary, $scope, $hariKe) {
-            $newSeed = $itinerary->seed_dasar + $itinerary->jumlah_edit + 1;
+            // Seed baru tetap berakar pada seed_dasar, tetapi variasi kecil
+            // membuat regenerate ulang tidak menghasilkan kombinasi yang sama.
+            $newSeed = (int) $itinerary->seed_dasar + (int) $itinerary->jumlah_edit + 1 + random_int(1, 9999);
             mt_srand($newSeed);
 
             // Dapatkan item yang dikunci (TIDAK BOLEH BERUBAH)
@@ -691,6 +708,9 @@ class ItineraryEditService
                     'durasi_override_menit' => null,
                 ]);
             }
+
+            // Simpan seed yang benar-benar dipakai agar audit/reproduksi konsisten.
+            $itinerary->update(['seed' => $newSeed]);
 
             $ringkasan = ($scope === 'hari')
                 ? "Regenerate ulang Hari ke-{$hariKe} (menjaga destinasi terkunci)"
@@ -802,6 +822,10 @@ class ItineraryEditService
                 'kategori' => $originalItinerary->kategori,
                 'tipe_traveler' => $originalItinerary->tipe_traveler,
                 'tingkat_fisik' => $originalItinerary->tingkat_fisik,
+                'lokasi_awal_nama' => $originalItinerary->lokasi_awal_nama,
+                'lokasi_awal_zona' => $originalItinerary->lokasi_awal_zona,
+                'lokasi_awal_lat' => $originalItinerary->lokasi_awal_lat,
+                'lokasi_awal_lng' => $originalItinerary->lokasi_awal_lng,
                 'status' => 'draft', // Draft baru bebas diedit
                 'seed' => mt_rand(100000, 999999),
                 'seed_dasar' => $originalItinerary->seed_dasar,
@@ -822,6 +846,7 @@ class ItineraryEditService
                     'durasi_menit' => $it->durasi_menit,
                     'durasi_override_menit' => $it->durasi_override_menit,
                     'jarak_dari_sebelumnya_km' => $it->jarak_dari_sebelumnya_km,
+                    'jarak_dari_titik_awal_km' => $it->jarak_dari_titik_awal_km,
                     'waktu_tempuh_menit' => $it->waktu_tempuh_menit,
                     'alasan' => $it->alasan,
                     'is_locked' => false,
@@ -874,9 +899,12 @@ class ItineraryEditService
      */
     protected function finalizeEditOperation(Itinerary $itinerary, string $aksi, string $ringkasan): array
     {
-        // 1. Hitung ulang jadwal seluruh item
+        // 1. Hitung ulang jadwal seluruh item, termasuk jarak dari titik awal.
         $currentItems = $itinerary->items()->with('destinasi')->get()->toArray();
-        $recalculated = $this->recalculateSchedule($currentItems);
+        $recalculated = $this->recalculateSchedule($currentItems, [], '08:00', [
+            'lat' => $itinerary->lokasi_awal_lat,
+            'lng' => $itinerary->lokasi_awal_lng,
+        ]);
 
         foreach ($recalculated as $rc) {
             ItineraryItem::where('id', $rc['id'])->update([
@@ -888,6 +916,7 @@ class ItineraryEditService
                 'jam_selesai' => $rc['jam_selesai'],
                 'durasi_menit' => $rc['durasi_menit'],
                 'jarak_dari_sebelumnya_km' => $rc['jarak_dari_sebelumnya_km'],
+                'jarak_dari_titik_awal_km' => $rc['jarak_dari_titik_awal_km'] ?? null,
                 'waktu_tempuh_menit' => $rc['waktu_tempuh_menit'],
                 'alasan' => $rc['alasan'],
             ]);
@@ -966,6 +995,7 @@ class ItineraryEditService
                 'durasi_menit' => $it['durasi_menit'] ?? 90,
                 'durasi_override_menit' => $it['durasi_override_menit'] ?? null,
                 'jarak_dari_sebelumnya_km' => $it['jarak_dari_sebelumnya_km'] ?? null,
+                'jarak_dari_titik_awal_km' => $it['jarak_dari_titik_awal_km'] ?? null,
                 'waktu_tempuh_menit' => $it['waktu_tempuh_menit'] ?? null,
                 'alasan' => $it['alasan'] ?? null,
                 'is_locked' => $it['is_locked'] ?? false,
@@ -1038,6 +1068,7 @@ class ItineraryEditService
                 'durasi_menit' => $it->durasi_menit,
                 'durasi_override_menit' => $it->durasi_override_menit,
                 'jarak_dari_sebelumnya_km' => $it->jarak_dari_sebelumnya_km,
+                'jarak_dari_titik_awal_km' => $it->jarak_dari_titik_awal_km,
                 'waktu_tempuh_menit' => $it->waktu_tempuh_menit,
                 'alasan' => $it->alasan,
                 'is_locked' => (bool) $it->is_locked,
@@ -1068,6 +1099,12 @@ class ItineraryEditService
             'tipe_traveler' => $itinerary->tipe_traveler,
             'tingkat_fisik' => $itinerary->tingkat_fisik,
             'kategori' => $itinerary->kategori,
+            'seed' => $itinerary->seed,
+            'seed_dasar' => $itinerary->seed_dasar,
+            'lokasi_awal_nama' => $itinerary->lokasi_awal_nama,
+            'lokasi_awal_zona' => $itinerary->lokasi_awal_zona,
+            'lokasi_awal_lat' => $itinerary->lokasi_awal_lat,
+            'lokasi_awal_lng' => $itinerary->lokasi_awal_lng,
             'jadwal' => $jadwal,
         ];
     }

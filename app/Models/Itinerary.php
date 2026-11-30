@@ -25,6 +25,8 @@ class Itinerary extends Model
             'seed_dasar' => 'integer',
             'versi' => 'integer',
             'jumlah_edit' => 'integer',
+            'lokasi_awal_lat' => 'float',
+            'lokasi_awal_lng' => 'float',
         ];
     }
 
@@ -56,5 +58,21 @@ class Itinerary extends Model
     public function isLocked(): bool
     {
         return $this->status === 'terkunci';
+    }
+
+    public function hasLokasiAwal(): bool
+    {
+        return $this->lokasi_awal_lat !== null && $this->lokasi_awal_lng !== null;
+    }
+
+    public function lokasiAwalLabel(): string
+    {
+        if (! $this->lokasi_awal_nama) {
+            return 'Titik awal belum diatur';
+        }
+
+        $zona = $this->lokasi_awal_zona === 'dalam_gianyar' ? 'Dalam Gianyar' : 'Luar Gianyar';
+
+        return "{$this->lokasi_awal_nama} ({$zona})";
     }
 }

@@ -108,14 +108,87 @@
         </x-card>
     </div>
 
-    {{-- Kategori Wisata Detail (2-Level Hierarchy) --}}
+    {{-- Lokasi Menginap / Titik Awal --}}
+    <x-card class="p-8">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-6">
+            <div>
+                <p class="font-inter font-semibold text-terracotta text-xs tracking-[2.20px] uppercase mb-2">TITIK AWAL PERJALANAN</p>
+                <h2 class="font-playfair text-xl text-text">Lokasi Menginap / Titik Kumpul</h2>
+                <p class="text-muted text-sm mt-1">Jarak dari lokasi ini dipakai untuk menyusun rute yang efisien, bukan urutan yang selalu sama.</p>
+            </div>
+            <span class="text-[11px] px-2.5 py-1 rounded-full bg-forest/10 text-forest font-semibold whitespace-nowrap">Wajib diisi</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div class="flex flex-col gap-2">
+                <label for="lokasi_awal_nama" class="text-xs font-inter font-semibold uppercase tracking-wider text-muted">Nama Hotel / Penginapan / Titik Awal</label>
+                <input type="text" name="lokasi_awal_nama" id="lokasi_awal_nama"
+                    value="{{ old('lokasi_awal_nama', $preferensi['lokasi_awal_nama'] ?? '') }}"
+                    placeholder="Contoh: Ubud Aura Retreat, atau Titik Kumpul Pasar Ubud" required maxlength="150"
+                    class="w-full h-12 px-4 border border-line rounded bg-white font-inter text-[15px] text-text focus:border-forest focus:ring-1 focus:ring-forest outline-none" />
+                @error('lokasi_awal_nama')
+                    <p class="text-red-600 text-xs">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <label for="lokasi_awal_zona" class="text-xs font-inter font-semibold uppercase tracking-wider text-muted">Zona Lokasi</label>
+                @php
+                    $currentZona = old('lokasi_awal_zona', $preferensi['lokasi_awal_zona'] ?? 'dalam_gianyar');
+                @endphp
+                <select name="lokasi_awal_zona" id="lokasi_awal_zona" required
+                    class="w-full h-12 px-4 border border-line rounded bg-white font-inter text-[15px] text-text focus:border-forest focus:ring-1 focus:ring-forest outline-none">
+                    <option value="dalam_gianyar" {{ $currentZona === 'dalam_gianyar' ? 'selected' : '' }}>Dalam Area Gianyar</option>
+                    <option value="luar_gianyar" {{ $currentZona === 'luar_gianyar' ? 'selected' : '' }}>Luar Area Gianyar</option>
+                </select>
+                @error('lokasi_awal_zona')
+                    <p class="text-red-600 text-xs">{{ $message }}</p>
+                @enderror
+                <p class="text-[11px] text-muted leading-relaxed">Penjemputan di hotel hanya tersedia untuk penginapan di area Gianyar. Di luar Gianyar, pertemuan dilakukan di titik kumpul.</p>
+            </div>
+        </div>
+
+        <div class="mt-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+                <label class="text-xs font-inter font-semibold uppercase tracking-wider text-muted">Pilih Titik di Peta</label>
+                <button type="button" id="btn-use-my-location"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-inter font-semibold rounded border border-forest text-forest hover:bg-forest hover:text-white transition-colors cursor-pointer">
+                    📍 Gunakan Lokasi Saya
+                </button>
+            </div>
+            <div id="lokasi-awal-map" class="w-full rounded border border-line bg-sand/30" style="height: 260px;"></div>
+            <p class="text-[11px] text-muted mt-2">Klik peta atau geser pin. Koordinat juga bisa diisi manual di bawah.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-5">
+            <div class="flex flex-col gap-2">
+                <label for="lokasi_awal_lat" class="text-xs font-inter font-semibold uppercase tracking-wider text-muted">Latitude</label>
+                <input type="number" step="0.0000001" min="-90" max="90" name="lokasi_awal_lat" id="lokasi_awal_lat"
+                    value="{{ old('lokasi_awal_lat', $preferensi['lokasi_awal_lat'] ?? '-8.5069000') }}" required
+                    class="w-full h-12 px-4 border border-line rounded bg-white font-inter text-[15px] text-text focus:border-forest focus:ring-1 focus:ring-forest outline-none" />
+                @error('lokasi_awal_lat')
+                    <p class="text-red-600 text-xs">{{ $message }}</p>
+                @enderror
+            </div>
+            <div class="flex flex-col gap-2">
+                <label for="lokasi_awal_lng" class="text-xs font-inter font-semibold uppercase tracking-wider text-muted">Longitude</label>
+                <input type="number" step="0.0000001" min="-180" max="180" name="lokasi_awal_lng" id="lokasi_awal_lng"
+                    value="{{ old('lokasi_awal_lng', $preferensi['lokasi_awal_lng'] ?? '115.2625000') }}" required
+                    class="w-full h-12 px-4 border border-line rounded bg-white font-inter text-[15px] text-text focus:border-forest focus:ring-1 focus:ring-forest outline-none" />
+                @error('lokasi_awal_lng')
+                    <p class="text-red-600 text-xs">{{ $message }}</p>
+                @enderror
+            </div>
+        </div>
+    </x-card>
+
     <div>
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
             <div>
                 <p class="font-inter font-semibold text-terracotta text-xs tracking-[2.20px] uppercase mb-2">PILIH MINAT ANDA</p>
                 <h2 class="font-playfair text-3xl sm:text-4xl text-text">Kategori Wisata Gianyar</h2>
             </div>
-            <p class="text-muted text-sm">Pilih satu atau beberapa subkategori yang Anda minati</p>
+            <p class="text-muted text-sm">Wajib pilih minimal 1 subkategori yang Anda minati</p>
         </div>
 
         @error('kategori')
@@ -123,7 +196,7 @@
         @enderror
 
         @php
-            $oldKategori = old('kategori', $preferensi['kategori'] ?? ['air_terjun', 'sawah', 'pura_candi']);
+            $oldKategori = old('kategori', $preferensi['kategori'] ?? []);
             $categories = $kategoriList ?? \App\Support\DummyData::kategoriList();
         @endphp
 
@@ -197,3 +270,95 @@
     </a>
 </div>
 @endsection
+
+@push('styles')
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+@endpush
+
+@push('scripts')
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const mapEl = document.getElementById('lokasi-awal-map');
+    const latInput = document.getElementById('lokasi_awal_lat');
+    const lngInput = document.getElementById('lokasi_awal_lng');
+    const locateBtn = document.getElementById('btn-use-my-location');
+
+    if (!mapEl || !latInput || !lngInput || typeof L === 'undefined') {
+        return;
+    }
+
+    const startLat = parseFloat(latInput.value);
+    const startLng = parseFloat(lngInput.value);
+    const center = [
+        Number.isFinite(startLat) ? startLat : -8.5069,
+        Number.isFinite(startLng) ? startLng : 115.2625,
+    ];
+
+    const map = L.map(mapEl, { scrollWheelZoom: false }).setView(center, 13);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+
+    const marker = L.marker(center, { draggable: true }).addTo(map);
+
+    function writeCoordinates(latlng) {
+        latInput.value = latlng.lat.toFixed(7);
+        lngInput.value = latlng.lng.toFixed(7);
+    }
+
+    function readCoordinates() {
+        const lat = parseFloat(latInput.value);
+        const lng = parseFloat(lngInput.value);
+        return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
+    }
+
+    marker.on('dragend', function () {
+        writeCoordinates(marker.getLatLng());
+    });
+
+    map.on('click', function (event) {
+        marker.setLatLng(event.latlng);
+        writeCoordinates(event.latlng);
+    });
+
+    [latInput, lngInput].forEach(function (input) {
+        input.addEventListener('change', function () {
+            const coords = readCoordinates();
+            if (!coords) return;
+            marker.setLatLng(coords);
+            map.setView(coords, map.getZoom());
+        });
+    });
+
+    if (locateBtn) {
+        locateBtn.addEventListener('click', function () {
+            if (!navigator.geolocation) {
+                alert('Browser Anda tidak mendukung geolokasi. Silakan isi koordinat manual atau klik peta.');
+                return;
+            }
+
+            locateBtn.disabled = true;
+            locateBtn.textContent = 'Mencari lokasi...';
+
+            navigator.geolocation.getCurrentPosition(function (position) {
+                const latlng = [position.coords.latitude, position.coords.longitude];
+                marker.setLatLng(latlng);
+                map.setView(latlng, 16);
+                writeCoordinates({ lat: latlng[0], lng: latlng[1] });
+                locateBtn.disabled = false;
+                locateBtn.textContent = '📍 Gunakan Lokasi Saya';
+            }, function () {
+                alert('Gagal mengambil lokasi. Izinkan akses lokasi di browser atau isi koordinat manual.');
+                locateBtn.disabled = false;
+                locateBtn.textContent = '📍 Gunakan Lokasi Saya';
+            }, { enableHighAccuracy: true, timeout: 10000 });
+        });
+    }
+
+    setTimeout(function () { map.invalidateSize(); }, 200);
+});
+</script>
+@endpush

@@ -54,11 +54,13 @@
         @else
             <div class="flex flex-col divide-y divide-line/60">
                 @foreach($pendingBookings as $b)
+                    @php $plan = $b->pesanan->meetingPlan(); @endphp
                     <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                             <p class="font-inter font-bold text-sm text-text">Wisatawan: {{ $b->pesanan->user->nama ?? 'Wisatawan' }}</p>
                             <p class="text-xs text-muted">Tanggal: <strong>{{ $b->tanggal_mulai->format('d M') }} s/d {{ $b->tanggal_selesai->format('d M Y') }}</strong></p>
                             <p class="text-xs text-terracotta mt-0.5">Tarif: Rp {{ number_format($b->tarif_snapshot, 0, ',', '.') }}</p>
+                            <p class="text-[11px] text-muted mt-1">{{ $plan['headline'] }}</p>
                         </div>
                         <div class="flex items-center gap-2">
                             <form method="POST" action="{{ route('guide.bookings.respond', $b->id) }}" class="inline">

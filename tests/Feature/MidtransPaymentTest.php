@@ -31,6 +31,7 @@ class MidtransPaymentTest extends TestCase
             'midtrans.is_production' => false,
             'midtrans.snap_api_url' => 'https://app.sandbox.midtrans.com/snap/v1/transactions',
             'midtrans.snap_js_url' => 'https://app.sandbox.midtrans.com/snap/snap.js',
+            'midtrans.status_api_url' => 'https://api.sandbox.midtrans.com/v2',
             'midtrans.expiry_hours' => 24,
             'midtrans.log_channel' => 'stack',
         ]);
@@ -118,7 +119,9 @@ class MidtransPaymentTest extends TestCase
 
         $response = $this->actingAs($user)->postJson(route('pesanan.snap', $pesanan));
 
-        $response->assertOk()->assertJson(['token' => 'snap-token-test']);
+        $response->assertOk()
+            ->assertJson(['token' => 'snap-token-test'])
+            ->assertJsonStructure(['token', 'order_id']);
 
         $this->assertDatabaseHas('midtrans_orders', [
             'pesanan_id' => $pesanan->id,
@@ -126,6 +129,87 @@ class MidtransPaymentTest extends TestCase
         ]);
 
         $this->assertSame('snap-token-test', $pesanan->fresh()->snap_token);
+    }
+
+    public function test_finish_route_syncs_status_when_webhook_is_missing(): void
+    {
+        $user = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        [$pesanan, $order] = $this->makePesanan($user);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/*' => Http::response($this->statusPayload($order), 200),
+        ]);
+
+        $response = $this->actingAs($user)->get(route('pesanan.finish', [
+            'order_id' => $order->order_id,
+        ]));
+
+        $response->assertRedirect(route('pesanan.show', $pesanan).'#e-tiket');
+
+        $pesanan->refresh();
+
+        $this->assertSame('lunas', $pesanan->status_pembayaran);
+        $this->assertNotNull($pesanan->kode_tiket);
+        $this->assertSame(1, MidtransNotification::count());
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/'.$order->order_id.'/status'));
+    }
+
+    public function test_order_list_syncs_pending_midtrans_status(): void
+    {
+        $user = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        [$pesanan, $order] = $this->makePesanan($user);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/*' => Http::response($this->statusPayload($order), 200),
+        ]);
+
+        $this->actingAs($user)->get(route('pesanan.index'))->assertOk();
+
+        $this->assertSame('lunas', $pesanan->fresh()->status_pembayaran);
+    }
+
+    public function test_order_detail_syncs_pending_midtrans_status(): void
+    {
+        $user = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        [$pesanan, $order] = $this->makePesanan($user);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/*' => Http::response($this->statusPayload($order), 200),
+        ]);
+
+        $this->actingAs($user)->get(route('pesanan.show', $pesanan))->assertOk();
+
+        $this->assertSame('lunas', $pesanan->fresh()->status_pembayaran);
+    }
+
+    public function test_manual_status_check_settles_pending_order(): void
+    {
+        $user = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        [$pesanan, $order] = $this->makePesanan($user);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/*' => Http::response($this->statusPayload($order), 200),
+        ]);
+
+        $response = $this->actingAs($user)->post(route('pesanan.sync', $pesanan));
+
+        $response->assertRedirect(route('pesanan.show', $pesanan).'#e-tiket');
+        $this->assertSame('lunas', $pesanan->fresh()->status_pembayaran);
+    }
+
+    public function test_finish_route_rejects_another_users_order(): void
+    {
+        $owner = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        $other = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        [, $order] = $this->makePesanan($owner);
+
+        Http::fake();
+
+        $this->actingAs($other)
+            ->get(route('pesanan.finish', ['order_id' => $order->order_id]))
+            ->assertForbidden();
+
+        Http::assertNothingSent();
     }
 
     public function test_bayar_page_renders_snap_url_from_config(): void
@@ -298,6 +382,31 @@ class MidtransPaymentTest extends TestCase
         $this->assertSame('dibatalkan', $pesanan->status_pesanan);
     }
 
+    public function test_late_pending_notification_does_not_regress_settled_order(): void
+    {
+        $user = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        [$pesanan, $order] = $this->makePesanan($user);
+
+        $this->postJson(route('midtrans.notification'), $this->settlementPayload($order))->assertOk();
+
+        $latePending = $this->sign([
+            'order_id' => $order->order_id,
+            'status_code' => '201',
+            'gross_amount' => '150000.00',
+            'transaction_status' => 'pending',
+            'transaction_id' => 'tx-settlement',
+            'payment_type' => 'bank_transfer',
+        ]);
+
+        $this->postJson(route('midtrans.notification'), $latePending)->assertOk();
+
+        $this->assertSame('lunas', $pesanan->fresh()->status_pembayaran);
+        $this->assertSame('settlement', $order->fresh()->status);
+        $this->assertSame(2, MidtransNotification::count());
+        $this->assertSame(1, AuditLog::where('aksi', 'midtrans_notification_stale')->count());
+        $this->assertSame(1, Notification::where('tipe', 'pembayaran')->count());
+    }
+
     public function test_scheduler_expires_unpaid_midtrans_order(): void
     {
         $user = User::factory()->create(['role' => 'user', 'status' => 'active']);
@@ -355,6 +464,22 @@ class MidtransPaymentTest extends TestCase
             'tarif_per_hari' => $tarifPerHari,
             'status_verifikasi' => 'approved',
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function statusPayload(MidtransOrder $order, string $transactionStatus = 'settlement'): array
+    {
+        return [
+            'order_id' => $order->order_id,
+            'status_code' => '200',
+            'gross_amount' => '150000.00',
+            'transaction_status' => $transactionStatus,
+            'transaction_id' => 'tx-status-check',
+            'payment_type' => 'qris',
+            'fraud_status' => 'accept',
+        ];
     }
 
     /**

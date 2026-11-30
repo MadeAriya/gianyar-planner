@@ -154,6 +154,13 @@
                         @endif
                     </div>
                 </div>
+
+                <div class="mt-4 pt-4 border-t border-line flex justify-end">
+                    <a href="{{ route('admin.pesanan.show', $p->id) }}"
+                       class="inline-block px-4 py-2 border border-line text-text rounded text-xs font-semibold hover:border-forest">
+                        Lihat Detail Pesanan →
+                    </a>
+                </div>
             </x-card>
         @empty
             <x-card class="p-8 text-center text-muted">

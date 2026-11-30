@@ -77,8 +77,14 @@
                 const data = await response.json();
 
                 window.snap.pay(data.token, {
-                    onSuccess: () => window.location.href = @json(route('pesanan.index')),
-                    onPending: () => window.location.href = @json(route('pesanan.index')),
+                    onSuccess: () => {
+                        const finishUrl = @json(route('pesanan.finish'));
+                        const orderId = data.order_id;
+                        window.location.href = orderId
+                            ? finishUrl + '?order_id=' + encodeURIComponent(orderId)
+                            : finishUrl;
+                    },
+                    onPending: () => window.location.href = @json(route('pesanan.show', $pesanan)),
                     onError: () => {
                         button.disabled = false;
                         button.textContent = 'Bayar Sekarang';

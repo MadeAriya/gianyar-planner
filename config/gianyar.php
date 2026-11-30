@@ -48,7 +48,12 @@ return [
             'popularitas' => 10,    // Tingkat popularitas destinasi (rating/review)
             'cocok_traveler' => 10, // Kesesuaian tipe traveler (solo, keluarga, dll)
             'fisik' => 10,          // Kesesuaian tingkat aktivitas fisik
+            'jarak_awal' => 25,     // Kedekatan dengan titik awal (hotel/titik kumpul)
+            'jarak_antar' => 20,    // Kedekatan dengan destinasi sebelumnya
         ],
+
+        // Semakin jauh jarak (km), semakin cepat bonus kedekatan menyusut.
+        'jarak_decay' => 1.2,
 
         // Jumlah kandidat teratas yang diambil untuk weighted random selection
         'top_k' => 5,

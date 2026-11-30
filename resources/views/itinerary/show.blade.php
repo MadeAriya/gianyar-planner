@@ -37,6 +37,11 @@
             <span class="px-2.5 py-1 text-xs rounded-full bg-sand text-muted font-medium border border-line">
                 Versi <strong class="text-text" id="label-versi">{{ $itinerary['versi'] ?? 1 }}</strong> · <span id="label-edits">{{ $itinerary['jumlah_edit'] ?? 0 }}</span> kali diedit
             </span>
+            @if(($itinerary['status'] ?? null) === 'tersimpan')
+                <span class="px-2.5 py-1 text-xs rounded-full bg-green-100 text-green-800 font-medium border border-line">
+                    Tersimpan di Koleksi
+                </span>
+            @endif
         </div>
         <p class="text-muted text-[15px] mt-2">
             {{ $itinerary['durasi'] }} Hari {{ max(0, $itinerary['durasi'] - 1) }} Malam · {{ $itinerary['jumlah_orang'] }} Orang
@@ -45,6 +50,16 @@
             @endif
             · Wisata {{ implode(', ', array_map(fn($k) => \App\Support\DummyData::kategoriLabel($k), (array) $itinerary['kategori'])) }}
         </p>
+        @if(!empty($itinerary['lokasi_awal_nama']))
+            <p class="text-muted text-xs mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sand border border-line">
+                <span>🏨</span>
+                <span>Titik awal: <strong class="text-text font-semibold">{{ $itinerary['lokasi_awal_nama'] }}</strong></span>
+                @if(!empty($itinerary['lokasi_awal_zona']))
+                    <span class="text-muted/70">·</span>
+                    <span>{{ $itinerary['lokasi_awal_zona'] === 'dalam_gianyar' ? 'Dalam Gianyar' : 'Luar Gianyar' }}</span>
+                @endif
+            </p>
+        @endif
     </div>
 
     {{-- Top Action Toolbar --}}
@@ -93,6 +108,7 @@
             </form>
         @endif
 
+        <a href="{{ route('itinerary.bookmarks') }}" class="text-xs text-forest font-semibold hover:underline whitespace-nowrap ml-1">Koleksi Itinerary</a>
         <a href="{{ route('preferensi.create') }}" class="text-xs text-muted hover:text-text underline whitespace-nowrap ml-1">Edit Preferensi</a>
     </div>
 </div>
@@ -197,6 +213,12 @@
                                         <span class="text-xs text-muted/60">·</span>
                                         <span class="text-[11px] px-2 py-0.5 rounded bg-sand/80 text-muted font-medium font-inter">
                                             📍 ±{{ $item['jarak_dari_sebelumnya_km'] }} km ({{ $item['waktu_tempuh_menit'] }} mnt perjalanan)
+                                        </span>
+                                    @endif
+
+                                    @if(!empty($item['jarak_dari_titik_awal_km']))
+                                        <span class="text-[11px] px-2 py-0.5 rounded bg-sand/80 text-muted font-medium font-inter">
+                                            🏨 ±{{ $item['jarak_dari_titik_awal_km'] }} km dari titik awal
                                         </span>
                                     @endif
 

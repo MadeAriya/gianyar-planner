@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'GianyarPlanner')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 </head>
 <body class="bg-bg text-text font-inter antialiased">
 
@@ -47,6 +48,7 @@
                     <a href="{{ route('mitra.gears.index') }}" class="block px-4 py-2 text-sm hover:bg-sand">Katalog Gear</a>
                     <a href="{{ route('mitra.orders') }}" class="block px-4 py-2 text-sm hover:bg-sand">Pesanan Masuk</a>
                 @else
+                    <a href="{{ route('itinerary.bookmarks') }}" class="block px-4 py-2 text-sm hover:bg-sand">Koleksi Itinerary</a>
                     <a href="{{ route('pesanan.index') }}" class="block px-4 py-2 text-sm hover:bg-sand">Pesanan Saya</a>
                 @endif
                 <form method="POST" action="{{ route('logout') }}">
@@ -88,5 +90,6 @@
         </div>
     </div>
 </footer>
+@stack('scripts')
 </body>
 </html>
