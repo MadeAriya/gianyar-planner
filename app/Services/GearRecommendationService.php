@@ -199,6 +199,8 @@ class GearRecommendationService
      *     has_sawah: bool,
      *     has_beach: bool,
      *     has_kids: bool,
+     *     has_wellness: bool,
+     *     has_art_shopping: bool,
      *     days_with_water: array<int>,
      *     days_with_pura: array<int>,
      *     days_with_trekking: array<int>
@@ -216,6 +218,8 @@ class GearRecommendationService
             'has_sawah' => false,
             'has_beach' => false,
             'has_kids' => in_array($tipeTraveler, ['family', 'keluarga']),
+            'has_wellness' => false,
+            'has_art_shopping' => false,
             'days_with_water' => [],
             'days_with_pura' => [],
             'days_with_trekking' => [],
@@ -235,11 +239,11 @@ class GearRecommendationService
                                 $signals['has_water'] = true;
                                 $signals['days_with_water'][] = $dayNum;
                             }
-                            if (in_array($s, ['pura_candi', 'melukat', 'situs_sejarah'])) {
+                            if (in_array($s, ['pura_candi', 'melukat', 'situs_sejarah', 'desa_adat', 'pertunjukan_tari'])) {
                                 $signals['has_pura'] = true;
                                 $signals['days_with_pura'][] = $dayNum;
                             }
-                            if (in_array($s, ['bukit_trekking', 'sawah', 'cycling'])) {
+                            if (in_array($s, ['bukit_trekking', 'sawah', 'cycling', 'atv_swing', 'hutan_taman'])) {
                                 $signals['has_trekking'] = true;
                                 $signals['days_with_trekking'][] = $dayNum;
                             }
@@ -251,6 +255,12 @@ class GearRecommendationService
                             }
                             if (in_array($s, ['satwa_edukasi', 'keluarga'])) {
                                 $signals['has_kids'] = true;
+                            }
+                            if (in_array($s, ['yoga_meditasi', 'melukat'])) {
+                                $signals['has_wellness'] = true;
+                            }
+                            if (in_array($s, ['pasar_seni', 'workshop', 'galeri_seni', 'museum', 'warung_lokal', 'kafe_view'])) {
+                                $signals['has_art_shopping'] = true;
                             }
                         }
 
@@ -292,7 +302,7 @@ class GearRecommendationService
                 'kategori_kode' => 'pakaian_adat',
                 'priority' => 'wajib',
                 'reason' => 'Aturan adat Bali mewajibkan kain kamen dan selendang/senteng yang rapi saat memasuki kawasan pura dan situs petirtaan suci.',
-                'tags_filter' => ['pura_candi', 'melukat', 'situs_sejarah'],
+                'tags_filter' => ['pura_candi', 'pura', 'melukat', 'situs_sejarah', 'desa_adat', 'pertunjukan_tari'],
                 'hari_ke' => ! empty($signals['days_with_pura']) ? $signals['days_with_pura'] : [1],
             ];
         }
@@ -303,7 +313,7 @@ class GearRecommendationService
                 'kategori_kode' => 'alas_kaki',
                 'priority' => 'wajib',
                 'reason' => 'Medan bebatuan basah, berlumut, dan licin di air terjun memerlukan alas kaki anti-selip demi keamanan kaki Anda.',
-                'tags_filter' => ['air_terjun', 'sungai_rafting'],
+                'tags_filter' => ['air_terjun', 'sungai_rafting', 'sungai'],
                 'hari_ke' => ! empty($signals['days_with_water']) ? $signals['days_with_water'] : [1],
             ];
 
@@ -311,7 +321,7 @@ class GearRecommendationService
                 'kategori_kode' => 'perlengkapan_air',
                 'priority' => 'wajib',
                 'reason' => 'Melindungi smartphone, dompet, dan baju ganti agar tetap kering dari percikan air terjun dan jeram sungai.',
-                'tags_filter' => ['air_terjun', 'sungai_rafting', 'pantai'],
+                'tags_filter' => ['air_terjun', 'sungai_rafting', 'sungai', 'pantai', 'melukat'],
                 'hari_ke' => ! empty($signals['days_with_water']) ? $signals['days_with_water'] : [1],
             ];
         }
@@ -322,7 +332,7 @@ class GearRecommendationService
                 'kategori_kode' => 'trekking',
                 'priority' => 'disarankan',
                 'reason' => 'Membantu menopang keseimbangan lutut pada tanjakan dan turunan galengan sawah berundak atau perbukitan.',
-                'tags_filter' => ['bukit_trekking', 'sawah', 'outdoor'],
+                'tags_filter' => ['bukit_trekking', 'trekking', 'sawah', 'cycling', 'atv_swing', 'ayunan', 'outdoor'],
                 'hari_ke' => ! empty($signals['days_with_trekking']) ? $signals['days_with_trekking'] : [1],
             ];
 
@@ -330,7 +340,7 @@ class GearRecommendationService
                 'kategori_kode' => 'perlindungan',
                 'priority' => 'disarankan',
                 'reason' => 'Jalur pematang sawah dan bukit terbuka tanpa naungan pohon membutuhkan pelindung dari sengatan sinar UV.',
-                'tags_filter' => ['bukit_trekking', 'sawah', 'pantai'],
+                'tags_filter' => ['bukit_trekking', 'trekking', 'sawah', 'pantai', 'hutan_taman', 'outdoor'],
                 'hari_ke' => ! empty($signals['days_with_trekking']) ? $signals['days_with_trekking'] : [1],
             ];
         }
@@ -341,7 +351,7 @@ class GearRecommendationService
                 'kategori_kode' => 'trekking',
                 'priority' => 'disarankan',
                 'reason' => 'Penerangan bebas genggaman tangan untuk memulai jalan pagi sebelum matahari terbit di perbukitan Campuhan.',
-                'tags_filter' => ['sunrise', 'situs_sejarah'],
+                'tags_filter' => ['sunrise', 'situs_sejarah', 'trekking'],
                 'hari_ke' => [1],
             ];
 
@@ -349,7 +359,7 @@ class GearRecommendationService
                 'kategori_kode' => 'pakaian_cuaca',
                 'priority' => 'disarankan',
                 'reason' => 'Menahan terpaan hembusan angin dingin bukit pada waktu subuh menjelang terbitnya mentari.',
-                'tags_filter' => ['sunrise', 'bukit_trekking'],
+                'tags_filter' => ['sunrise', 'bukit_trekking', 'trekking'],
                 'hari_ke' => [1],
             ];
         }
@@ -360,7 +370,7 @@ class GearRecommendationService
                 'kategori_kode' => 'anak',
                 'priority' => 'disarankan',
                 'reason' => 'Menjaga kenyamanan dan keamanan si kecil saat menjelajah taman satwa atau jalur pedesaan Gianyar.',
-                'tags_filter' => ['keluarga', 'ramah_anak'],
+                'tags_filter' => ['keluarga', 'ramah_anak', 'satwa_edukasi', 'satwa'],
                 'hari_ke' => [1],
             ];
         }
@@ -371,12 +381,34 @@ class GearRecommendationService
                 'kategori_kode' => 'perlindungan',
                 'priority' => 'disarankan',
                 'reason' => 'Area pantai pesisir Gianyar terpapar sinar matahari langsung; disarankan membawa sunscreen reef-safe, topi, dan kacamata UV.',
-                'tags_filter' => ['pantai', 'outdoor'],
+                'tags_filter' => ['pantai', 'sunset', 'outdoor'],
                 'hari_ke' => [1],
             ];
         }
 
-        // 7. ATURAN CUACA TROPIS UMUM -> Jas Hujan Ponco (DISARANKAN)
+        // 7. ATURAN SPIRITUAL & WELLNESS -> Perlengkapan Yoga & Relaksasi (DISARANKAN)
+        if ($signals['has_wellness']) {
+            $rules['wellness_yoga_set'] = [
+                'kategori_kode' => 'wellness_yoga',
+                'priority' => 'disarankan',
+                'reason' => 'Mendukung kenyamanan sesi yoga, meditasi, dan relaksasi di studio wellness atau area tirta suci.',
+                'tags_filter' => ['yoga_meditasi', 'melukat'],
+                'hari_ke' => [1],
+            ];
+        }
+
+        // 8. ATURAN SENI, BELANJA & KULINER -> Tote Bag & Perlengkapan Kenyamanan (OPSIONAL)
+        if ($signals['has_art_shopping']) {
+            $rules['tote_seni_belanja'] = [
+                'kategori_kode' => 'seni_belanja',
+                'priority' => 'opsional',
+                'reason' => 'Praktis membawa oleh-oleh kerajinan, suvenir pasar seni, atau perlengkapan mencatat selama mengunjungi galeri dan museum.',
+                'tags_filter' => ['pasar_seni', 'workshop', 'galeri_seni', 'museum', 'warung_lokal', 'kafe_view', 'kuliner'],
+                'hari_ke' => [1],
+            ];
+        }
+
+        // 9. ATURAN CUACA TROPIS UMUM -> Jas Hujan Ponco (DISARANKAN)
         $rules['jas_hujan_umum'] = [
             'kategori_kode' => 'pakaian_cuaca',
             'priority' => 'disarankan',
@@ -385,18 +417,18 @@ class GearRecommendationService
             'hari_ke' => [1],
         ];
 
-        // 7. ATURAN DOKUMENTASI & FOTOGRAFI -> Action Cam 4K / Stabilizer (OPSIONAL)
-        if ($signals['has_water'] || $signals['has_trekking']) {
+        // 10. ATURAN DOKUMENTASI & FOTOGRAFI -> Action Cam 4K / Stabilizer (OPSIONAL)
+        if ($signals['has_water'] || $signals['has_trekking'] || $signals['has_beach'] || $signals['has_art_shopping']) {
             $rules['action_cam_doc'] = [
                 'kategori_kode' => 'foto',
                 'priority' => 'opsional',
-                'reason' => 'Kamera aksi waterproof berkualitas tinggi untuk mengabadikan momen berharga di air terjun tanpa khawatir rusak.',
-                'tags_filter' => ['air_terjun', 'fotografi', 'sungai_rafting', 'atv_swing'],
+                'reason' => 'Kamera aksi waterproof atau stabilizer untuk mengabadikan momen terbaik sepanjang perjalanan Anda.',
+                'tags_filter' => ['air_terjun', 'fotografi', 'sungai_rafting', 'sungai', 'atv_swing', 'ayunan', 'pantai'],
                 'hari_ke' => [1],
             ];
         }
 
-        // 8. DAYA EKSTRA & POWER BANK (OPSIONAL)
+        // 11. DAYA EKSTRA & POWER BANK (OPSIONAL)
         $rules['power_bank_travel'] = [
             'kategori_kode' => 'umum',
             'priority' => 'opsional',

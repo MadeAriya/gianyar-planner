@@ -70,14 +70,40 @@
                 <label class="text-xs font-inter font-semibold uppercase tracking-wider text-muted">Tag / Aktivitas yang Cocok</label>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 bg-sand/20 rounded border border-line max-h-36 overflow-y-auto">
                     @php
-                        $tagsOptions = ['air_terjun', 'sawah', 'trekking', 'pura', 'pantai', 'sungai', 'cycling', 'ayunan', 'satwa', 'sunset', 'sunrise'];
-                        $selectedTags = (array) old('tags_aktivitas', $gear->tags_aktivitas ?? ['trekking']);
+                        $tagsOptions = [
+                            'air_terjun' => 'Air Terjun',
+                            'bukit_trekking' => 'Bukit & Trekking',
+                            'sawah' => 'Sawah Terasering',
+                            'sungai_rafting' => 'Sungai & Rafting',
+                            'pantai' => 'Pantai',
+                            'hutan_taman' => 'Hutan & Taman',
+                            'pura_candi' => 'Pura & Candi',
+                            'situs_sejarah' => 'Situs Sejarah & Goa',
+                            'museum' => 'Museum',
+                            'desa_adat' => 'Desa Adat',
+                            'pertunjukan_tari' => 'Pertunjukan Tari',
+                            'galeri_seni' => 'Galeri Seni',
+                            'pasar_seni' => 'Pasar Seni',
+                            'workshop' => 'Workshop Kerajinan',
+                            'warung_lokal' => 'Kuliner Lokal',
+                            'kafe_view' => 'Kafe Panorama',
+                            'melukat' => 'Melukat',
+                            'yoga_meditasi' => 'Yoga & Meditasi',
+                            'atv_swing' => 'ATV & Swing',
+                            'cycling' => 'Cycling / Sepeda',
+                            'satwa_edukasi' => 'Satwa & Keluarga',
+                            'sunrise' => 'Sunrise',
+                            'sunset' => 'Sunset',
+                            'fotografi' => 'Fotografi',
+                            'outdoor' => 'Outdoor Umum',
+                        ];
+                        $selectedTags = (array) old('tags_aktivitas', $gear->tags_aktivitas ?? ['outdoor']);
                     @endphp
-                    @foreach($tagsOptions as $t)
+                    @foreach($tagsOptions as $tagValue => $tagLabel)
                         <label class="inline-flex items-center gap-1.5 text-xs text-text cursor-pointer">
-                            <input type="checkbox" name="tags_aktivitas[]" value="{{ $t }}" class="rounded text-forest focus:ring-forest"
-                                {{ in_array($t, $selectedTags) ? 'checked' : '' }}>
-                            <span>{{ ucfirst(str_replace('_', ' ', $t)) }}</span>
+                            <input type="checkbox" name="tags_aktivitas[]" value="{{ $tagValue }}" class="rounded text-forest focus:ring-forest"
+                                {{ in_array($tagValue, $selectedTags) ? 'checked' : '' }}>
+                            <span>{{ $tagLabel }}</span>
                         </label>
                     @endforeach
                 </div>

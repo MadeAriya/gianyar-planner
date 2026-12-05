@@ -135,7 +135,10 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 5. Data Master Destinasi Kabupaten Gianyar
-        $this->call(DestinasiSeeder::class);
+        // 5. Data Master Destinasi & Kategori Gear Permanen Kabupaten Gianyar
+        $this->call([
+            DestinasiSeeder::class,
+            GearCategorySeeder::class,
+        ]);
     }
 }

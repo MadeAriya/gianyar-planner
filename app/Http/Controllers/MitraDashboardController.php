@@ -59,7 +59,8 @@ class MitraDashboardController extends Controller
     public function createGear(): View
     {
         $mitra = $this->getMitra();
-        $categories = GearCategory::all();
+        GearCategory::ensurePermanentCategories();
+        $categories = GearCategory::orderBy('id')->get();
 
         return view('mitra.gears.form', [
             'mitra' => $mitra,
@@ -111,7 +112,8 @@ class MitraDashboardController extends Controller
     {
         $mitra = $this->getMitra();
         $gear = TravelGear::where('mitra_id', $mitra->id)->findOrFail($id);
-        $categories = GearCategory::all();
+        GearCategory::ensurePermanentCategories();
+        $categories = GearCategory::orderBy('id')->get();
 
         return view('mitra.gears.form', [
             'mitra' => $mitra,
