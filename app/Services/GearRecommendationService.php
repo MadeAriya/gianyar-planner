@@ -19,7 +19,6 @@ class GearRecommendationService
      *     disarankan: array,
      *     opsional: array,
      *     all_items: array,
-     *     advisory_items: array,
      *     summary_mitra: array,
      *     total_estimasi: int,
      *     total_deposit: int
@@ -53,37 +52,20 @@ class GearRecommendationService
         $mitraCoverageScores = $this->calculateMitraCoverage($neededRules, $approvedGears, $startDate, $endDate);
         $preferredMitraId = array_key_first($mitraCoverageScores);
 
-        // 5. Match ke barang riil di katalog dengan ketersediaan stok & susun daftar saran berbasis aktivitas
+        // 5. Match ke barang riil di katalog dengan ketersediaan stok
         $results = [
             'wajib' => [],
             'disarankan' => [],
             'opsional' => [],
             'all_items' => [],
-            'advisory_items' => [],
             'summary_mitra' => [],
             'total_estimasi' => 0,
             'total_deposit' => 0,
         ];
 
-        $advisoryByKategori = [];
-
         foreach ($neededRules as $ruleKey => $rule) {
             $catCode = $rule['kategori_kode'];
             $catModel = $categories[$catCode] ?? null;
-
-            $advisoryEntry = [
-                'rule_key' => $ruleKey,
-                'priority' => $rule['priority'],
-                'kategori_kode' => $catCode,
-                'judul' => $catModel?->nama ?? $this->defaultCategoryTitle($catCode, $ruleKey),
-                'alasan' => $rule['reason'],
-                'terkait_hari' => $rule['hari_ke'] ?? [1],
-                'has_catalog_match' => false,
-            ];
-
-            if (! isset($advisoryByKategori[$catCode])) {
-                $advisoryByKategori[$catCode] = $advisoryEntry;
-            }
 
             if (! $catModel) {
                 continue;
@@ -121,8 +103,6 @@ class GearRecommendationService
             if ($candidates->isEmpty()) {
                 continue;
             }
-
-            $advisoryByKategori[$catCode]['has_catalog_match'] = true;
 
             // Urutkan kandidat: Utamakan mitra pilihan bundling, lalu rating tertinggi
             $sortedCandidates = $candidates->sortByDesc(function (TravelGear $gear) use ($preferredMitraId) {
@@ -180,8 +160,6 @@ class GearRecommendationService
             $results['summary_mitra'][$mitraId]['subtotal'] += $subtotal;
             $results['summary_mitra'][$mitraId]['deposit'] += $depositSubtotal;
         }
-
-        $results['advisory_items'] = array_values($advisoryByKategori);
 
         return $results;
     }
@@ -466,27 +444,6 @@ class GearRecommendationService
         arsort($scores);
 
         return $scores;
-    }
-
-    /**
-     * Label bawaan kategori ketika tabel master kategori belum terisi di database.
-     */
-    protected function defaultCategoryTitle(string $kategoriKode, string $ruleKey): string
-    {
-        return match ($ruleKey) {
-            'pakaian_adat_pura' => 'Kain Kamen & Selendang Pura',
-            'alas_kaki_water' => 'Sandal Trekking / Water Shoes',
-            'dry_bag_water' => 'Dry Bag Kedap Air',
-            'trekking_pole' => 'Trekking Pole & Alat Jalur Alam',
-            'pelindung_kepala', 'perlindungan_pantai' => 'Perlindungan UV (Topi, Kacamata & Sunscreen)',
-            'headlamp_sunrise' => 'Headlamp / Senter Kepala',
-            'jaket_windbreaker' => 'Jaket Windbreaker',
-            'carrier_bayi' => 'Perlengkapan Anak & Keluarga',
-            'jas_hujan_umum' => 'Jas Hujan / Ponco Outdoor',
-            'action_cam_doc' => 'Kamera Aksi / Stabilizer',
-            'power_bank_travel' => 'Power Bank & Perlengkapan Umum',
-            default => ucwords(str_replace('_', ' ', $kategoriKode)),
-        };
     }
 
     /**
