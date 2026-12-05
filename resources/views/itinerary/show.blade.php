@@ -470,7 +470,35 @@
                             </div>
                         </x-card>
                     @empty
-                        <p class="text-xs text-muted italic">Tidak ada perlengkapan khusus yang dibutuhkan.</p>
+                        @php
+                            $advisoryItems = $gearRecommendations['advisory_items'] ?? [];
+                        @endphp
+                        @forelse($advisoryItems as $adv)
+                            <x-card class="p-3 bg-sand/20 border-dashed">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <p class="font-inter font-medium text-xs text-text">{{ $adv['judul'] }}</p>
+                                            @if($adv['priority'] === 'wajib')
+                                                <span class="px-1.5 py-0.2 bg-red-100 text-red-700 text-[9px] font-bold rounded">Wajib</span>
+                                            @elseif($adv['priority'] === 'disarankan')
+                                                <span class="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[9px] font-bold rounded">Disarankan</span>
+                                            @else
+                                                <span class="px-1.5 py-0.2 bg-sand text-muted text-[9px] font-semibold rounded">Opsional</span>
+                                            @endif
+                                        </div>
+                                        <p class="text-[10px] text-muted mt-1 leading-tight">{{ $adv['alasan'] }}</p>
+                                    </div>
+                                </div>
+                            </x-card>
+                        @empty
+                            <p class="text-xs text-muted italic">Tidak ada perlengkapan khusus yang dibutuhkan.</p>
+                        @endforelse
+                        @if(!empty($advisoryItems))
+                            <p class="text-[11px] text-muted italic mt-1">
+                                Belum ada mitra yang menambahkan stok sewa perlengkapan di katalog untuk disewa saat ini.
+                            </p>
+                        @endif
                     @endforelse
                 </div>
             </div>

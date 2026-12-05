@@ -86,7 +86,8 @@ class ItineraryGenerator
                 $targetSlot = $slotMeta['slot'];
 
                 // Hitung skor dinamis untuk slot ini (mempertimbangkan jarak dari stop sebelumnya & MMR)
-                $kandidatSlot = [];
+                $primaryKandidatSlot = [];
+                $fallbackKandidatSlot = [];
                 foreach ($scoredPool as $item) {
                     $d = $item['destinasi'];
                     if (in_array($d['id'], $usedIds) && count($usedIds) < count($allDestinasi)) {
@@ -137,12 +138,22 @@ class ItineraryGenerator
                     $jitterMax = (int) config('gianyar.itinerary.jitter_range', 10);
                     $skor += (mt_rand(0, $jitterMax * 10) / 10.0);
 
-                    $kandidatSlot[] = [
+                    $candidate = [
                         'destinasi' => $d,
                         'skor' => max(1.0, $skor),
                         'is_primary' => $item['is_primary'],
                     ];
+
+                    if ($item['is_primary']) {
+                        $primaryKandidatSlot[] = $candidate;
+                    } else {
+                        $fallbackKandidatSlot[] = $candidate;
+                    }
                 }
+
+                // Prioritaskan destinasi yang sesuai kategori preferensi user selama masih tersedia;
+                // fallback ke kategori lain hanya jika kandidat preferensi habis/dikecualikan.
+                $kandidatSlot = ! empty($primaryKandidatSlot) ? $primaryKandidatSlot : $fallbackKandidatSlot;
 
                 // Jika filter ketat habis, ambil dari semua yang belum terpakai
                 if (empty($kandidatSlot)) {
@@ -220,6 +231,7 @@ class ItineraryGenerator
                     'waktu_tempuh_menit' => $waktuTempuhMenit,
                     'alasan' => $alasan,
                     'subkategori' => $selectedDest['subkategori'] ?? [$selectedDest['kategori'] ?? ''],
+                    'tags' => $selectedDest['tags'] ?? [],
                     'kecamatan' => $selectedDest['kecamatan'] ?? 'Gianyar',
                     'destinasi' => $selectedDest,
                 ];
@@ -266,7 +278,8 @@ class ItineraryGenerator
      */
     protected function pilihZonaAnchor(array $scoredPool, array $usedIds): ?string
     {
-        $kandidat = [];
+        $primaryKandidat = [];
+        $fallbackKandidat = [];
 
         foreach ($scoredPool as $item) {
             $destinasi = $item['destinasi'];
@@ -275,12 +288,20 @@ class ItineraryGenerator
                 continue;
             }
 
-            $kandidat[] = [
+            $entry = [
                 'destinasi' => $destinasi,
                 'skor' => max(1.0, $item['base_score']),
                 'is_primary' => $item['is_primary'],
             ];
+
+            if ($item['is_primary']) {
+                $primaryKandidat[] = $entry;
+            } else {
+                $fallbackKandidat[] = $entry;
+            }
         }
+
+        $kandidat = ! empty($primaryKandidat) ? $primaryKandidat : $fallbackKandidat;
 
         if ($kandidat === []) {
             return null;

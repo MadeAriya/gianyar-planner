@@ -19,6 +19,7 @@ class GearRecommendationService
      *     disarankan: array,
      *     opsional: array,
      *     all_items: array,
+     *     advisory_items: array,
      *     summary_mitra: array,
      *     total_estimasi: int,
      *     total_deposit: int
@@ -52,20 +53,38 @@ class GearRecommendationService
         $mitraCoverageScores = $this->calculateMitraCoverage($neededRules, $approvedGears, $startDate, $endDate);
         $preferredMitraId = array_key_first($mitraCoverageScores);
 
-        // 5. Match ke barang riil di katalog dengan ketersediaan stok
+        // 5. Match ke barang riil di katalog dengan ketersediaan stok & susun daftar saran berbasis aktivitas
         $results = [
             'wajib' => [],
             'disarankan' => [],
             'opsional' => [],
             'all_items' => [],
+            'advisory_items' => [],
             'summary_mitra' => [],
             'total_estimasi' => 0,
             'total_deposit' => 0,
         ];
 
+        $advisoryByKategori = [];
+
         foreach ($neededRules as $ruleKey => $rule) {
             $catCode = $rule['kategori_kode'];
             $catModel = $categories[$catCode] ?? null;
+
+            $advisoryEntry = [
+                'rule_key' => $ruleKey,
+                'priority' => $rule['priority'],
+                'kategori_kode' => $catCode,
+                'judul' => $catModel?->nama ?? $this->defaultCategoryTitle($catCode, $ruleKey),
+                'alasan' => $rule['reason'],
+                'terkait_hari' => $rule['hari_ke'] ?? [1],
+                'has_catalog_match' => false,
+            ];
+
+            if (! isset($advisoryByKategori[$catCode])) {
+                $advisoryByKategori[$catCode] = $advisoryEntry;
+            }
+
             if (! $catModel) {
                 continue;
             }
@@ -102,6 +121,8 @@ class GearRecommendationService
             if ($candidates->isEmpty()) {
                 continue;
             }
+
+            $advisoryByKategori[$catCode]['has_catalog_match'] = true;
 
             // Urutkan kandidat: Utamakan mitra pilihan bundling, lalu rating tertinggi
             $sortedCandidates = $candidates->sortByDesc(function (TravelGear $gear) use ($preferredMitraId) {
@@ -160,6 +181,8 @@ class GearRecommendationService
             $results['summary_mitra'][$mitraId]['deposit'] += $depositSubtotal;
         }
 
+        $results['advisory_items'] = array_values($advisoryByKategori);
+
         return $results;
     }
 
@@ -203,8 +226,8 @@ class GearRecommendationService
                 $dayNum = (int) ($day['hari_ke'] ?? 1);
                 if (! empty($day['items']) && is_array($day['items'])) {
                     foreach ($day['items'] as $item) {
-                        $subs = (array) ($item['subkategori'] ?? []);
-                        $tags = (array) ($item['tags'] ?? []);
+                        $subs = (array) ($item['subkategori'] ?? ($item['destinasi']['subkategori'] ?? []));
+                        $tags = (array) ($item['tags'] ?? ($item['destinasi']['tags'] ?? []));
 
                         foreach ($subs as $s) {
                             $signals['subkategori'][] = $s;
@@ -236,7 +259,7 @@ class GearRecommendationService
                             if (in_array($t, ['sunrise', 'pagi_buta'])) {
                                 $signals['has_sunrise'] = true;
                             }
-                            if (in_array($t, ['ramah-anak', 'keluarga'])) {
+                            if (in_array($t, ['ramah-anak', 'ramah_anak', 'keluarga'])) {
                                 $signals['has_kids'] = true;
                             }
                         }
@@ -342,7 +365,18 @@ class GearRecommendationService
             ];
         }
 
-        // 6. ATURAN CUACA TROPIS UMUM -> Jas Hujan Ponco (DISARANKAN)
+        // 6. ATURAN PANTAI & PESISIR -> Perlindungan UV & Sunscreen (DISARANKAN)
+        if ($signals['has_beach']) {
+            $rules['perlindungan_pantai'] = [
+                'kategori_kode' => 'perlindungan',
+                'priority' => 'disarankan',
+                'reason' => 'Area pantai pesisir Gianyar terpapar sinar matahari langsung; disarankan membawa sunscreen reef-safe, topi, dan kacamata UV.',
+                'tags_filter' => ['pantai', 'outdoor'],
+                'hari_ke' => [1],
+            ];
+        }
+
+        // 7. ATURAN CUACA TROPIS UMUM -> Jas Hujan Ponco (DISARANKAN)
         $rules['jas_hujan_umum'] = [
             'kategori_kode' => 'pakaian_cuaca',
             'priority' => 'disarankan',
@@ -400,6 +434,27 @@ class GearRecommendationService
         arsort($scores);
 
         return $scores;
+    }
+
+    /**
+     * Label bawaan kategori ketika tabel master kategori belum terisi di database.
+     */
+    protected function defaultCategoryTitle(string $kategoriKode, string $ruleKey): string
+    {
+        return match ($ruleKey) {
+            'pakaian_adat_pura' => 'Kain Kamen & Selendang Pura',
+            'alas_kaki_water' => 'Sandal Trekking / Water Shoes',
+            'dry_bag_water' => 'Dry Bag Kedap Air',
+            'trekking_pole' => 'Trekking Pole & Alat Jalur Alam',
+            'pelindung_kepala', 'perlindungan_pantai' => 'Perlindungan UV (Topi, Kacamata & Sunscreen)',
+            'headlamp_sunrise' => 'Headlamp / Senter Kepala',
+            'jaket_windbreaker' => 'Jaket Windbreaker',
+            'carrier_bayi' => 'Perlengkapan Anak & Keluarga',
+            'jas_hujan_umum' => 'Jas Hujan / Ponco Outdoor',
+            'action_cam_doc' => 'Kamera Aksi / Stabilizer',
+            'power_bank_travel' => 'Power Bank & Perlengkapan Umum',
+            default => ucwords(str_replace('_', ' ', $kategoriKode)),
+        };
     }
 
     /**

@@ -321,7 +321,7 @@ class ItineraryEditService
 
         $tipeTraveler = $itinerary->tipe_traveler ?? 'couple';
         $tingkatFisik = $itinerary->tingkat_fisik ?? 'sedang';
-        $selectedSubkats = (array) ($itinerary->kategori ?? []);
+        $selectedSubkats = $this->normalisasiSubkategori((array) ($itinerary->kategori ?? []));
 
         $scoredCandidates = [];
         $seedVal = $seed ?? ($itinerary->seed_dasar + $itinerary->jumlah_edit + $item->id);

@@ -22,7 +22,13 @@ class PreferensiController extends Controller
     {
         $data = $request->validated();
         session(['preferensi' => $data]);
-        session()->forget('itinerary');
+        session()->forget([
+            'itinerary',
+            'itinerary_id',
+            'selected_guide',
+            'selected_gears',
+            'is_bundle',
+        ]);
 
         return redirect()->route('itinerary.show');
     }
