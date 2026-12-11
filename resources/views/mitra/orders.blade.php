@@ -53,8 +53,20 @@
                                     {{ ucfirst(str_replace('_', ' ', $item->status)) }}
                                 </span>
                             </div>
+                            @php $pemesan = $item->pesanan?->user; @endphp
                             <p class="text-xs text-muted mt-1">
-                                Pesanan #{{ $item->pesanan_id }} · Pemesan: <strong>{{ $item->pesanan->user->nama ?? 'Wisatawan' }}</strong> ({{ $item->pesanan->user->no_hp ?? '-' }})
+                                Pesanan #{{ $item->pesanan_id }} · Pemesan: <strong>{{ $pemesan->nama ?? 'Wisatawan' }}</strong>
+                                @if($item->contactUnlocked() && $pemesan)
+                                    · Kontak: {{ $pemesan->no_hp ?? '-' }}
+                                    @if($pemesan->whatsappUrl())
+                                        · <a href="{{ $pemesan->whatsappUrl() }}" target="_blank" rel="noopener"
+                                             class="text-forest font-semibold hover:underline">WhatsApp</a>
+                                    @endif
+                                @elseif(in_array($item->status, ['ditolak', 'dibatalkan'], true))
+                                    · <span class="italic">Pesanan tidak aktif.</span>
+                                @else
+                                    · <span class="italic">Kontak dibuka setelah pembayaran lunas.</span>
+                                @endif
                             </p>
                         </div>
                     </div>

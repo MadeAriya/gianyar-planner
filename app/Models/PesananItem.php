@@ -49,4 +49,17 @@ class PesananItem extends Model
     {
         return $this->hasOne(GearReservation::class, 'pesanan_item_id');
     }
+
+    /**
+     * Kontak wisatawan untuk mitra gear hanya dibuka setelah lunas
+     * dan pesanan tidak dibatalkan/ditolak.
+     */
+    public function contactUnlocked(): bool
+    {
+        if (! $this->pesanan?->isLunas()) {
+            return false;
+        }
+
+        return ! in_array($this->status, ['ditolak', 'dibatalkan'], true);
+    }
 }

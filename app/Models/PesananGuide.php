@@ -33,4 +33,21 @@ class PesananGuide extends Model
     {
         return $this->belongsTo(TourGuide::class, 'guide_id');
     }
+
+    /**
+     * Kontak wisatawan baru dibuka setelah guide menerima pesanan
+     * atau pembayaran sudah lunas.
+     */
+    public function contactUnlocked(): bool
+    {
+        if (in_array($this->status, ['ditolak', 'dibatalkan_guide', 'dibatalkan_user', 'kedaluwarsa'], true)) {
+            return false;
+        }
+
+        if ($this->pesanan?->isLunas()) {
+            return true;
+        }
+
+        return in_array($this->status, ['dikonfirmasi_guide', 'terkonfirmasi', 'berlangsung', 'selesai'], true);
+    }
 }

@@ -10,6 +10,7 @@ use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\MitraDashboardController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PreferensiController;
+use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 // Landing page
@@ -38,6 +39,13 @@ Route::middleware('auth.check')->group(function () {
 
     // Akses Dokumen Privat Terproteksi (KTP, Sertifikat, Bukti Usaha)
     Route::get('/dokumen/{type}/{id}/{field}', [DokumenController::class, 'show'])->name('dokumen.show');
+});
+
+// Profil akun untuk seluruh role aktif (data kontak dipakai lintas pesanan)
+Route::middleware(['auth.check', 'active.account'])->group(function () {
+    Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 });
 
 // Wisatawan / User Routes (Aktif)

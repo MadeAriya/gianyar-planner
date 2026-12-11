@@ -45,6 +45,8 @@
                         <p class="font-medium text-sm truncate">{{ $displayNama }}</p>
                         <p class="text-xs text-muted truncate">{{ $displayEmail }}</p>
                     </div>
+                    <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm hover:bg-sand">Profil Saya</a>
+                    <div class="border-t border-line my-1"></div>
                     @if($userRole === 'super_admin')
                         <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 text-sm hover:bg-sand">Backoffice Admin</a>
                         <a href="{{ route('admin.guides.index') }}" class="block px-4 py-2 text-sm hover:bg-sand">Verifikasi Guide</a>

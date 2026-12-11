@@ -388,7 +388,7 @@ class PesananController extends Controller
             'itinerary.items.destinasi',
             'pesananGuide.guide.user',
             'items.gear',
-            'items.mitra',
+            'items.mitra.user',
         ]);
 
         return view('pesanan.show', compact('pesanan'));

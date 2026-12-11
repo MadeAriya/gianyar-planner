@@ -39,8 +39,18 @@
                                 {{ ucfirst(str_replace('_', ' ', $b->status)) }}
                             </span>
                         </div>
+                        @php $tourist = $b->pesanan?->user; @endphp
                         <p class="text-xs text-muted mt-1">
-                            Wisatawan: <strong>{{ $b->pesanan->user->nama ?? 'Wisatawan' }}</strong> ({{ $b->pesanan->user->email }}) · Kontak: {{ $b->pesanan->user->no_hp }}
+                            Wisatawan: <strong>{{ $tourist->nama ?? 'Wisatawan' }}</strong>
+                            @if($b->contactUnlocked() && $tourist)
+                                · {{ $tourist->email }} · Kontak: {{ $tourist->no_hp ?? '-' }}
+                                @if($tourist->whatsappUrl())
+                                    · <a href="{{ $tourist->whatsappUrl() }}" target="_blank" rel="noopener"
+                                         class="text-forest font-semibold hover:underline">WhatsApp</a>
+                                @endif
+                            @else
+                                · <span class="italic">Kontak dibuka setelah Anda menerima pesanan.</span>
+                            @endif
                         </p>
                     </div>
                     <div class="text-right">

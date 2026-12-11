@@ -143,18 +143,42 @@
 
     {{-- Guide --}}
     @if($pesanan->pesananGuide?->guide)
-        @php $guide = $pesanan->pesananGuide->guide; @endphp
+        @php
+            $guide = $pesanan->pesananGuide->guide;
+            $guideUser = $guide->user;
+            $guideContactUnlocked = $pesanan->pesananGuide->contactUnlocked();
+        @endphp
         <x-card class="p-6 mb-6">
             <h2 class="font-inter font-semibold text-text text-sm uppercase tracking-wider mb-4">Tour Guide</h2>
             <div class="flex items-center gap-4">
-                <img src="{{ $guide->foto }}" alt="{{ $guide->user->nama ?? 'Guide' }}" class="w-12 h-12 rounded-full object-cover" />
+                <img src="{{ $guide->foto }}" alt="{{ $guideUser->nama ?? 'Guide' }}" class="w-12 h-12 rounded-full object-cover" />
                 <div class="flex-1">
-                    <p class="font-semibold text-text text-sm">{{ $guide->user->nama ?? 'Pemandu Wisata' }}</p>
+                    <p class="font-semibold text-text text-sm">{{ $guideUser->nama ?? 'Pemandu Wisata' }}</p>
                     <p class="text-muted text-xs">★ {{ $guide->rating_avg }} · {{ implode(', ', (array) $guide->bahasa) }}</p>
                     <p class="text-muted text-xs mt-0.5">
                         {{ $pesanan->pesananGuide->tanggal_mulai?->format('d M') }} –
                         {{ $pesanan->pesananGuide->tanggal_selesai?->format('d M Y') }}
                     </p>
+                    @if($guideContactUnlocked && $guideUser)
+                        <p class="text-xs mt-1.5 flex flex-wrap items-center gap-2">
+                            <span class="text-muted">Kontak:</span>
+                            @if($guideUser->no_hp)
+                                <span class="font-medium text-text">{{ $guideUser->no_hp }}</span>
+                            @endif
+                            @if($guideUser->whatsappUrl())
+                                <a href="{{ $guideUser->whatsappUrl() }}" target="_blank" rel="noopener"
+                                   class="text-forest font-semibold hover:underline">Chat WhatsApp →</a>
+                            @endif
+                        </p>
+                    @else
+                        <p class="text-[11px] text-muted mt-1.5">
+                            @if(in_array($pesanan->pesananGuide->status, ['ditolak', 'dibatalkan_guide', 'dibatalkan_user', 'kedaluwarsa'], true))
+                                Kontak guide tidak tersedia untuk pesanan ini.
+                            @else
+                                Kontak guide dibuka setelah guide menerima pesanan Anda.
+                            @endif
+                        </p>
+                    @endif
                 </div>
                 <div class="text-right">
                     <p class="font-semibold text-text text-sm">Rp {{ number_format($pesanan->pesananGuide->tarif_snapshot, 0, ',', '.') }}</p>
@@ -181,6 +205,17 @@
                                 @if($item->mitra)
                                     <span class="text-[11px] text-muted block mt-1">
                                         Ambil di: {{ $item->mitra->alamat }}@if($item->mitra->kecamatan) · {{ $item->mitra->kecamatan }}@endif
+                                    </span>
+                                @endif
+                                @if($item->contactUnlocked() && $item->mitra?->user)
+                                    @php $mitraUser = $item->mitra->user; @endphp
+                                    <span class="text-[11px] text-muted block mt-1">
+                                        Kontak mitra:
+                                        @if($mitraUser->no_hp){{ $mitraUser->no_hp }}@endif
+                                        @if($mitraUser->whatsappUrl())
+                                            · <a href="{{ $mitraUser->whatsappUrl() }}" target="_blank" rel="noopener"
+                                                 class="text-forest font-semibold hover:underline">WhatsApp</a>
+                                        @endif
                                     </span>
                                 @endif
                             </div>

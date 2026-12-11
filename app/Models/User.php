@@ -131,4 +131,34 @@ class User extends Authenticatable
     {
         return $this->status === 'suspended';
     }
+
+    /**
+     * Nomor WhatsApp dalam format internasional tanpa tanda baca.
+     */
+    public function whatsappNumber(): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $this->no_hp) ?? '';
+
+        if ($digits === '') {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+
+        return strlen($digits) >= 10 ? $digits : null;
+    }
+
+    /**
+     * Tautan deeplink WhatsApp untuk menghubungi pengguna ini.
+     */
+    public function whatsappUrl(): ?string
+    {
+        $number = $this->whatsappNumber();
+
+        return $number === null ? null : 'https://wa.me/'.$number;
+    }
 }
