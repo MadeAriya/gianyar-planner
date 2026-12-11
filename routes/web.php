@@ -18,6 +18,9 @@ Route::get('/', function () {
     return view('welcome');
 })->name('home');
 
+// Panduan penggunaan untuk wisatawan, guide, dan penyedia gear
+Route::view('/cara-menggunakan', 'pages.cara-menggunakan')->name('cara-menggunakan');
+
 // Auth (Guest Only)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

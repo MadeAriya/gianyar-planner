@@ -49,11 +49,20 @@
         <p class="text-white/70 text-[17px] mt-4 max-w-[500px]">
             Buat itinerary personal, temukan guide lokal, dan sewa perlengkapan perjalanan.
         </p>
-        <a href="{{ route('preferensi.create') }}"
-           class="mt-8 inline-flex items-center gap-2 h-14 px-10 bg-forest text-white font-inter font-medium text-[15px] rounded w-fit hover:bg-forest-dark">
-            Mulai Buat Itinerary
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-        </a>
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+            <a href="{{ route('preferensi.create') }}"
+               class="inline-flex items-center gap-2 h-14 px-10 bg-forest text-white font-inter font-medium text-[15px] rounded w-fit hover:bg-forest-dark">
+                Mulai Buat Itinerary
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </a>
+            <a href="{{ route('cara-menggunakan') }}"
+               class="inline-flex items-center gap-2 h-14 px-8 border border-white/40 text-white font-inter font-medium text-[15px] rounded w-fit hover:bg-white/10">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                Cara Menggunakan Gianyar Planner
+            </a>
+        </div>
         <p class="text-white/50 text-xs mt-4 tracking-wide">✦ Gratis tanpa biaya platform</p>
     </div>
 </section>
@@ -227,6 +236,7 @@
                 <nav class="flex flex-col gap-6">
                     <div class="text-[#d8dfd7] text-xs tracking-[2px] uppercase">GIANYARPLANNER</div>
                     <div class="flex flex-col gap-4 text-[15px]">
+                        <a href="{{ route('cara-menggunakan') }}" class="hover:text-[#d8dfd7]">Cara Menggunakan</a>
                         <a href="#" class="hover:text-[#d8dfd7]">Tentang Kami</a>
                         <a href="#" class="hover:text-[#d8dfd7]">Hubungi Kami</a>
                         <a href="{{ route('login') }}" class="hover:text-[#d8dfd7]">Masuk / Daftar</a>

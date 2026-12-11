@@ -24,6 +24,7 @@
             <a href="/#destinasi" class="hover:text-forest transition-colors">Destinasi</a>
             <a href="{{ route('preferensi.create') }}" class="{{ request()->routeIs('preferensi.*', 'itinerary.*') ? 'font-semibold border-b-2 border-forest pb-1' : 'hover:text-forest transition-colors' }}">Planner</a>
             <a href="/#cara-kerja" class="hover:text-forest transition-colors">Cara Kerja</a>
+            <a href="{{ route('cara-menggunakan') }}" class="{{ request()->routeIs('cara-menggunakan') ? 'font-semibold border-b-2 border-forest pb-1' : 'hover:text-forest transition-colors' }}">Panduan</a>
             <a href="/#paket" class="hover:text-forest transition-colors">Paket</a>
         </nav>
         <div class="flex items-center gap-3">
@@ -100,7 +101,7 @@
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-10 lg:gap-14">
                 <nav class="flex flex-col gap-6"><div class="text-[#d8dfd7] text-xs tracking-[2px] uppercase">JELAJAHI</div><div class="flex flex-col gap-4 text-[15px]"><a href="/#destinasi" class="hover:text-[#d8dfd7]">Destinasi</a><a href="{{ route('preferensi.create') }}" class="hover:text-[#d8dfd7]">Planner</a><a href="#" class="hover:text-[#d8dfd7]">Paket</a></div></nav>
                 <nav class="flex flex-col gap-6"><div class="text-[#d8dfd7] text-xs tracking-[2px] uppercase">TEMAN PERJALANAN</div><div class="flex flex-col gap-4 text-[15px]"><a href="#" class="hover:text-[#d8dfd7]">Guide Lokal</a><a href="#" class="hover:text-[#d8dfd7]">Sewa Gear</a></div></nav>
-                <nav class="flex flex-col gap-6"><div class="text-[#d8dfd7] text-xs tracking-[2px] uppercase">GIANYARPLANNER</div><div class="flex flex-col gap-4 text-[15px]"><a href="#" class="hover:text-[#d8dfd7]">Tentang Kami</a><a href="#" class="hover:text-[#d8dfd7]">Hubungi Kami</a><a href="{{ route('login') }}" class="hover:text-[#d8dfd7]">Masuk / Daftar</a></div></nav>
+                <nav class="flex flex-col gap-6"><div class="text-[#d8dfd7] text-xs tracking-[2px] uppercase">GIANYARPLANNER</div><div class="flex flex-col gap-4 text-[15px]"><a href="{{ route('cara-menggunakan') }}" class="hover:text-[#d8dfd7]">Cara Menggunakan</a><a href="#" class="hover:text-[#d8dfd7]">Tentang Kami</a><a href="#" class="hover:text-[#d8dfd7]">Hubungi Kami</a><a href="{{ route('login') }}" class="hover:text-[#d8dfd7]">Masuk / Daftar</a></div></nav>
             </div>
         </div>
         <div class="mt-14 pt-6 border-t border-[#657d6d] flex flex-col sm:flex-row justify-between gap-4 text-[13px] text-[#d8dfd7]">
