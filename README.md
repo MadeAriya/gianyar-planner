@@ -10,3 +10,26 @@
 10. Setelah itu masih di terminal yang sama ketik "npm install", tunggu sampai selesai
 11. Setelah itu masih di terminal yang sama ketik "npm run build", tunggu sampai selesai
 12. Setelah itu masih di terminal yang sama ketik "php artisan serve" ini buat ngerun projectnya, kalau semua step diatas gak ada yang error harusnya bakal muncul link yang bisa diakses di browser
+
+## Notifikasi Email
+
+Setiap notifikasi in-app yang dibuat aplikasi (pesanan guide baru, konfirmasi/penolakan booking, pembayaran berhasil/gagal, verifikasi akun, dan status pesanan gear) otomatis dikirim juga sebagai email ke pemilik notifikasi.
+
+Secara default email tidak benar-benar dikirim, tapi dicatat ke log supaya aman untuk demo:
+
+```env
+MAIL_MAILER=log
+QUEUE_CONNECTION=sync
+```
+
+Isi email bisa dilihat di `storage/logs/laravel.log`.
+
+Kalau mau melihat email di kotak masuk sungguhan saat presentasi, install [Mailpit](https://mailpit.axllent.org/), jalankan, lalu ubah `.env`:
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+```
+
+Email langsung terkirim tanpa perlu queue worker karena `QUEUE_CONNECTION=sync`.
