@@ -12,6 +12,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -24,16 +26,28 @@ class AuthController extends Controller
     public function login(LoginRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+        $email = Str::lower($validated['email']);
+        $ip = $request->ip();
+
+        if ($this->hasTooManyLoginAttempts($email, $ip)) {
+            return back()
+                ->withInput($request->only('email'))
+                ->with('error', 'Terlalu banyak percobaan masuk. Coba lagi dalam 1 menit.');
+        }
 
         $user = User::where('email', $validated['email'])->first();
 
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
+            $this->incrementLoginAttempts($email, $ip);
+
             return back()->withInput($request->only('email'))->with('error', 'Email atau kata sandi tidak cocok.');
         }
 
         if ($user->isSuspended()) {
             return back()->with('error', 'Akun Anda sedang ditangguhkan. Silakan hubungi admin untuk informasi lebih lanjut.');
         }
+
+        $this->clearLoginAttempts($email, $ip);
 
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
@@ -55,6 +69,36 @@ class AuthController extends Controller
             'mitra', 'penyedia_gear' => redirect()->route('mitra.dashboard'),
             default => redirect()->route('preferensi.create'),
         };
+    }
+
+    /**
+     * Batasi percobaan login: 5x per email+IP dan 20x per IP dalam 1 menit.
+     */
+    private function hasTooManyLoginAttempts(string $email, ?string $ip): bool
+    {
+        return RateLimiter::tooManyAttempts($this->loginThrottleKey($email, $ip), 5)
+            || RateLimiter::tooManyAttempts($this->loginIpThrottleKey($ip), 20);
+    }
+
+    private function incrementLoginAttempts(string $email, ?string $ip): void
+    {
+        RateLimiter::hit($this->loginThrottleKey($email, $ip));
+        RateLimiter::hit($this->loginIpThrottleKey($ip));
+    }
+
+    private function clearLoginAttempts(string $email, ?string $ip): void
+    {
+        RateLimiter::clear($this->loginThrottleKey($email, $ip));
+    }
+
+    private function loginThrottleKey(string $email, ?string $ip): string
+    {
+        return 'login|'.$email.'|'.$ip;
+    }
+
+    private function loginIpThrottleKey(?string $ip): string
+    {
+        return 'login-ip|'.$ip;
     }
 
     public function showRegister(Request $request): View
